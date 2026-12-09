@@ -57,6 +57,13 @@ INDICE_TECLA = {
 #   0d 00 00 00    Fn · 07 .. roda de volume · 00 00 00 00 = sem função
 # O teclado não devolve a tabela: a padrão veio do software oficial (capturas/teclado_remap_dongle.pcap).
 TECLAS_PADRAO = Path(__file__).with_name("dados") / "teclado_teclas_padrao.bin"
+# Camadas = páginas da tabela (capturas/teclado_camada_*.pcap): 0 normal, 1 com Fn, 2 FN2 (ligada pela tecla com
+# ENTRADA_FN2), 3 toque rápido (vale com a Tap ligada no bloco, IDX_TOQUE). A Fn de fábrica veio do software oficial;
+# FN2 e toque vêm vazias (só a marca 5a a5 no fim, como a página 0).
+CAMADAS = ("normal", "fn", "fn2", "toque")
+TECLAS_FN_PADRAO = Path(__file__).with_name("dados") / "teclado_teclas_fn_padrao.bin"
+TABELA_VAZIA = bytes(508) + bytes([0x00, 0x00, 0x5A, 0xA5])
+ENTRADA_FN2 = bytes([0x0D, 0x01, 0x00, 0x00])  # a Fn é 0d 00 00 00
 TECLAS_TRAVADAS = ("fn", "roda")  # trocar a Fn tiraria o acesso aos atalhos do teclado
 
 
@@ -123,9 +130,10 @@ def montar_macros(macros):
     return bytes(tabela) + b"".join(corpos)
 
 
-def montar_tabela_teclas(trocas):
-    """Tabela completa (512 bytes): a padrão com as trocas {nome da tecla: 4 bytes} por cima."""
-    tabela = bytearray(TECLAS_PADRAO.read_bytes())
+def montar_tabela_teclas(trocas, camada="normal"):
+    """Tabela completa (512 bytes) de uma camada: a de fábrica com as trocas {nome da tecla: 4 bytes} por cima."""
+    base = {"normal": TECLAS_PADRAO.read_bytes(), "fn": TECLAS_FN_PADRAO.read_bytes()}.get(camada, TABELA_VAZIA)
+    tabela = bytearray(base)
     for nome, entrada in trocas.items():
         if nome in TECLAS_TRAVADAS:
             raise ValueError(f"a tecla {nome} é travada")
@@ -145,6 +153,8 @@ def planos_por_tecla(cores):
         dados[i], dados[126 + i], dados[252 + i] = r, g, b
     return bytes(dados)
 IDX_DEBOUNCE, IDX_EFEITO, IDX_SONO = 3, 10, 24
+IDX_TOQUE = 22  # tempo da Tap (toque × segurar); 0 = desligada (capturas/teclado_tap_ajuste_dongle.pcap)
+IDX_TRAVA_WIN, IDX_MODO_MAC = 15, 27  # 1 = Win travada (Fn+Win); 1 = modo Mac (Fn+Q), 0 = Windows (Fn+W)
 SONO_MIN = (1, 1.5, 2, 3, 4, 5, 10, 15, 20)  # opções do software (KB.ini SleepUI); valor = minutos × 2 (30 s)
 MARCA_FIM = b"\x5a\xa5"  # últimos 2 bytes de um bloco válido
 COLORIDO = 7  # nibble baixo do 2º byte do par do efeito (captura: Fixed_on 40 → 47 ao marcar Colourful)
@@ -274,11 +284,11 @@ class Teclado:
             raise RespostaInvalida("o teclado não ficou na luz por tecla.")
         return relido
 
-    def gravar_teclas(self, tabela):
-        """Grava a tabela de teclas inteira (o software também manda a tabela toda a cada mudança)."""
+    def gravar_teclas(self, tabela, camada="normal"):
+        """Grava a tabela de uma camada inteira (o software também manda a tabela toda a cada mudança)."""
         if len(tabela) != 512:
             raise ValueError("a tabela de teclas tem 512 bytes")
-        self._gravar_tabela_teclas(bytes(tabela))
+        self._gravar_tabela_teclas(bytes(tabela), CAMADAS.index(camada))
 
     def ler_cores(self):
         """Bloco de cores dos efeitos (o mesmo que gravar_cores manda): cabo 0x8a = 512 bytes, receptor/Bluetooth
@@ -303,7 +313,7 @@ class Teclado:
         return 56 + 2 * bloco[IDX_EFEITO]
 
     def alterar(self, efeito=None, brilho=None, velocidade=None, colorido=None, sono_min=None, debounce=None,
-                cores=None):
+                cores=None, modo_mac=None, trava_win=None, toque=None):
         """Lê o bloco, muda o que foi pedido, grava e relê para conferir. Brilho/velocidade/colorido valem para o
         efeito (novo, se `efeito` também for passado). Ao trocar de efeito manda também o bloco de cores (`cores`, ou
         as cores atuais do perfil do software oficial); passar só `cores` muda as cores sem trocar o efeito."""
@@ -324,6 +334,14 @@ class Teclado:
             b[IDX_SONO] = round(sono_min * 2)
         if debounce is not None:
             b[IDX_DEBOUNCE] = debounce - 1  # o teclado guarda estágio - 1
+        if modo_mac is not None:
+            b[IDX_MODO_MAC] = int(bool(modo_mac))
+        if trava_win is not None:
+            b[IDX_TRAVA_WIN] = int(bool(trava_win))
+        if toque is not None:
+            if not 0 <= toque <= 127:
+                raise ValueError("o tempo do toque vai de 0 a 127")
+            b[IDX_TOQUE] = toque
         mudados = [i for i in range(128) if b[i] != antes[i]]
         self.gravar_bloco(b)
         if efeito is not None or cores is not None:
@@ -406,8 +424,8 @@ class TecladoCabo(Teclado):
     def gravar_por_tecla(self, planos):
         self._pedir(bytes([0x06, 0x06, 0x00, 0x00, 0x01, 0x00, 0x80, 0x01]), planos)
 
-    def _gravar_tabela_teclas(self, tabela):
-        self._pedir(bytes([0x06, 0x03, 0x00, 0x00, 0x01, 0x00, 0x00, 0x02]), tabela)  # página 0 = camada padrão
+    def _gravar_tabela_teclas(self, tabela, pagina=0):
+        self._pedir(bytes([0x06, 0x03, pagina, 0x00, 0x01, 0x00, 0x00, 0x02]), tabela)  # página = camada
 
     def _gravar_macros(self, bloco):
         # mesmo bloco do receptor num pedido só: 06 05 00 00 01 00 TAM(2, little-endian) (capturas/teclado_macro_cabo.pcap)
@@ -425,9 +443,9 @@ class TecladoSemFio(Teclado):
         self.bateria = None  # % do último aviso espontâneo `13 0a .. 04 05 PCT ..` (dongle e Bluetooth)
 
     @staticmethod
-    def _pacote(cmd, total, indice, dados):
+    def _pacote(cmd, total, indice, dados, pagina=0):
         p = bytearray(20)
-        p[0:5] = bytes([0x13, cmd, total, indice, len(dados)])
+        p[0:5] = bytes([0x13, cmd, total, indice, (pagina << 4) | len(dados)])  # página no nibble alto (tabela de teclas)
         p[5:5 + len(dados)] = dados
         p[19] = sum(p[:19]) & 0xFF
         return bytes(p)
@@ -489,11 +507,11 @@ class TecladoSemFio(Teclado):
                     return b"".join(partes[i] for i in range(r[2]))
         raise self._sem_resposta(cmd)
 
-    def _gravar_varios(self, cmd, dados):
+    def _gravar_varios(self, cmd, dados, pagina=0):
         pedacos = [dados[i:i + 14] for i in range(0, len(dados), 14)]
         self._descartar()
         for i, pedaco in enumerate(pedacos):
-            p = self._pacote(cmd, len(pedacos), i, pedaco)
+            p = self._pacote(cmd, len(pedacos), i, pedaco, pagina)
             for _ in range(3):  # no Bluetooth o eco pode se perder: reenviar o mesmo pacote
                 self._enviar(p)
                 if (eco := self._ler(cmd, 0.5)) is not None:
@@ -545,8 +563,8 @@ class TecladoSemFio(Teclado):
     def gravar_por_tecla(self, planos):
         self._gravar_varios(0x02, planos)  # 28 pacotes (capturas/teclado_selfdefine_dongle.pcap)
 
-    def _gravar_tabela_teclas(self, tabela):
-        self._gravar_varios(0x01, tabela)  # 37 pacotes (capturas/teclado_remap_dongle.pcap)
+    def _gravar_tabela_teclas(self, tabela, pagina=0):
+        self._gravar_varios(0x01, tabela, pagina)  # 37 pacotes (capturas/teclado_remap_dongle.pcap, teclado_camada_*)
 
     def _gravar_macros(self, bloco):
         self._gravar_varios(0x03, bloco)  # capturas/teclado_macro_dongle*.pcap

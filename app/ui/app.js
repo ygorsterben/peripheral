@@ -127,7 +127,7 @@ function iluminarTeclado(t) {
     if (ligado) c = porTecla ? (porTecla[s.dataset.nome] ? `#${porTecla[s.dataset.nome]}` : null)
       : multi ? `hsl(${Math.round(s.dataset.x * 300)} 90% 58%)` : `#${t.cor || "9B4DFF"}`;
     s.style.setProperty("--c", c || "transparent");
-    s.style.setProperty("--a", c ? String(0.4 + (t.brilho ?? 4) * 0.15) : "0");
+    s.style.setProperty("--a", c ? String(0.4 + (t.brilho ?? 9) * 0.0667) : "0");
   });
 }
 

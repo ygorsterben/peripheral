@@ -143,6 +143,8 @@ input[type=color] { width: 44px; height: 32px; border: 1px solid var(--linha); b
   transition: transform .15s ease-out; }
 .interruptor input:checked { background: var(--tinta); }
 .interruptor input:checked::after { transform: translateX(18px); }
+.interruptor:has(input:disabled) { opacity: .45; cursor: not-allowed; }
+.interruptor input:disabled { cursor: not-allowed; }
 .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--linha); margin-bottom: 16px; flex: none; }
 .abas button { border: 0; background: none; min-height: 44px; padding: 0 16px; cursor: pointer; color: var(--tinta-2); font: 500 15px var(--fonte);
   border-bottom: 3px solid transparent; margin-bottom: -1px; }
@@ -293,6 +295,9 @@ button.tecla:hover { filter: brightness(1.15); }
 #teclado-teclas .tecla:disabled { opacity: .45; cursor: not-allowed; }
 #teclado-teclas .tecla.trocada::after { content: ""; position: absolute; right: 0; top: 0; border: 6px solid transparent; border-top-color: var(--trava);
   border-right-color: var(--trava); border-radius: 0 3px 0 0; }
+#k-tempo { width: 220px; accent-color: var(--trava); }
+#teclado-teclas .tecla.fabrica::before { content: ""; position: absolute; left: 4px; top: 4px; width: 5px; height: 5px;
+  border-radius: 50%; background: rgba(255,255,255,.7); }
 #teclado-teclas .tecla.selecionada { outline: 3px solid var(--trava); outline-offset: 1px; }
 #teclado-pintar .tecla:focus-visible, #teclado-teclas .tecla:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 

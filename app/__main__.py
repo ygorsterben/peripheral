@@ -114,7 +114,7 @@ def main():
                                     lambda: em_fundo(lambda: (api._sem_efeito_app(),  # como a aba Luz: o efeito do app cobriria o brilho
                                                               carteiro.executar("teclado", lambda x: x.alterar(brilho=v), limite=60))),
                                     checked=lambda _: carteiro.ler_estado().get("teclado", {}).get("brilho") == v, radio=True)
-        return [item(v) for v in range(5)]
+        return [item(v) for v in range(10)]
 
     def alternar_inicio(icone, item):
         definir_inicio_com_windows(not inicia_com_windows())

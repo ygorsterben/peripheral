@@ -65,7 +65,10 @@ idx: 0  1  2  3  4  5  6  7  8  9  10 11 12 ...
 - **idx 10 = efeito** = número `hw` do `LedOptN` do KB.ini: Fixed_on `01`, Respire `02`, Neon_stream `0b`.
 - **Brilho/velocidade são por efeito** (`capturas/teclado_brilho_vel.pcap`, uma mudança por salvamento): par de 2
   bytes por efeito em **idx 56 + 2×hw** (Neon_stream hw 11 → idx 78/79):
-  - 1º byte = **brilho 0..4** (2 → `02`, 4 → `04`);
+  - 1º byte = **brilho 0..9** (o software oficial só usa 0..4: 2 → `02`, 4 → `04`). **A roda de volume gira o
+    brilho de 0 a 9**, um passo por clique (lido a cada 1 s pelo receptor em 2026-12-09, Fixed_on, byte 58: 9→0→9 duas
+    vezes, todos os valores). De fábrica o efeito vem com **9 = máximo**. O 9 NÃO apaga a luz: o apagão de Varredura e
+    Redemoinho (commit 41f8845) era o efeito que o firmware não tem;
   - 2º byte, nibble alto = **velocidade 0..4** (2 → `20`, 4 → `40`); nibble baixo = **"Colourful"**: `7` =
     colorido, `0` = cor única (`capturas/teclado_cor.pcap`: Fixed_on `40` → `47` ao marcar Colourful).
 - **Cor única de cada efeito** fica no bloco de 512 bytes do cmd `0x0a`: 3 bytes RGB por efeito; Fixed_on (hw 1)
@@ -128,6 +131,48 @@ idx: 0  1  2  3  4  5  6  7  8  9  10 11 12 ...
 - Scroll: `00 00 00 47` → `00 00 00 04` (A) → `00 00 00 47`. Só a página 0 foi reenviada; na 1ª tentativa o
   software mandou PÁG 0..3 (provável: Default, FN1, FN2, Tap — confirmar).
 - Outros tipos (mouse, multimídia, macro, comandos): ver `[FN1]` do KB.ini (`0x09,0x01,valor`) — a capturar.
+
+## Camada Fn = página 1 da tabela (`capturas/teclado_camada_fn1.pcap`, cabo, 2026-12-09) — DECIFRADO
+- Software oficial, camada **FN1**, J → B, aplicar, testar (Fn+J = b), restaurar J, aplicar. O software mandou **só a
+  página 1** (`06 03 01 00 01 00 00 02` + 512 bytes), duas vezes, e **não leu** nada antes (só o firmware, 0x82):
+  manda a página inteira a partir do perfil dele. Entrada da J (índice 45): `00 00 00 05` (B) → `00 00 00 0d` (J).
+- **Página 1 = camada Fn** (confirmado pelo usuário: Fn+J digitou b). Páginas 2 e 3 (FN2, Tap?) ainda não gravadas.
+- A página também termina com a marca `00 00 5a a5` no índice 127 (a página 0 de fábrica também).
+- Camada Fn de fábrica (2º envio; entradas diferentes de zero):
+  - tipo `07 00 00 XX` = funções internas do teclado: Win (11) `01` = trava da Win; Esc (0) `04`; ` (1) `08`;
+    1/2/3 (7/13/19) `05/06/07` = canais; Q/W/E/R (8/14/20/26) `19/18/1a/1b` (modos Mac/Windows e outros); G (33) `0a`;
+    B (34) `0c`.
+  - tipo `08 AA BB 00` = controles da luz: Tab (2) `08 02 00 00`; F5/F6 (36/42) `08 03 02 00`/`08 03 01 00`;
+    ↑/↓ (88/89) `08 03 01 00`/`08 03 02 00`; ←/→ (83/95) `08 04 02 00`/`08 04 01 00`; RAlt (53) `08 03 00 02`;
+    . (58) `08 04 00 02`; / (64) `08 02 00 02`; \ (80) `08 00 00 00`; RShift (82) `08 00 00 02`.
+  - multimídia `02 00 HH LL`: F1 `0223` (página inicial), F2 `018a` (e-mail), F7 `b6`, F8 `cd`, F9 `b5`, F10 `e2`,
+    F11 `ea`, F12 `e9`.
+  - atalhos `00 MOD 00 HID`: F3 `00 04 00 2b` (Alt+Tab), F4 `00 08 00 08` (Win+E); Del `49` (Insert), Home `4d` (End),
+    Scroll `46` (PrintScreen), Calc `48` (Pause).
+- **Pelo receptor** (`capturas/teclado_camada_fn1_dongle.pcap`, 2026-12-09, mesma troca): cmd `0x01`, TOTAL `0x25`
+  (37 pacotes), igual à página 0, mas o **byte 4 = `(PÁGINA << 4) | TAM`**: `13 01 25 IDX 1e dados[14] CK` (página 1,
+  14 bytes; o último pacote leva os 8 que sobram). A página 1 montada dos 37 pacotes é **idêntica, byte a byte**, à
+  do cabo nas duas aplicações (J → B e J restaurada). Antes, só `13 07` (acordar) e `13 05` (firmware), como sempre.
+- **FN2 = página 2** (`capturas/teclado_camada_fn2_dongle.pcap`, receptor, 2026-12-09): J → B e restaurar, mesmo
+  formato (byte 4 = `2e`). De fábrica vem **vazia** (só a marca `00 00 5a a5` no índice 127). O KB.ini não diz qual
+  tecla liga a FN2 (`[FN2]` vazia) e o usuário não achou como ativá-la: não testada no teclado.
+- **Tap = página 3** (`capturas/teclado_camada_tap_dongle.pcap`, receptor, 2026-12-09): o software mandou a página 3
+  com J → B (byte 4 = `3e`) e **não restaurou**; tocar ou segurar a J continuou digitando j. `[Tap]` do KB.ini também
+  vazia. Conclusão: FN2 e Tap não têm uso prático neste teclado; o app foca a camada Fn (página 1).
+  (Depois a página 3 foi restaurada pelo software, J = `0d`.)
+- **Tecla FN2 = entrada `0d 01 00 00`** (`capturas/teclado_tecla_fn2_dongle.pcap`, 2026-12-09; a Fn é `0d 00 00 00`).
+  Alt direito (53) → FN2: o software gravou o código **nas páginas 0, 1 e 2** (a tecla continua sendo FN2 com a
+  camada ligada) e, ao restaurar, devolveu cada página ao valor de fábrica (página 0 `00 40 00 00`, página 1
+  `08 03 00 02`, página 2 zero). Ordem: página 0 → 1 → 2 (+ macros 0x03 quando há macro na tabela).
+- **Tap (toque × segurar) = byte 22 do bloco de configuração** (`capturas/teclado_tap_ajuste_dongle.pcap`): ligar e
+  mexer no ajuste gravou 127, 69, 10, 111 e, ao desligar, 0 (de fábrica é 0, visto em todas as gravações antigas).
+  0 = desligada; o valor é o tempo do toque (unidade não confirmada; talvez × 10 ms). Com a Tap ligada e J = B na
+  página 3, o usuário viu **b ao tocar e também ao segurar** (~1 s) — provável porque o tempo estava alto (111);
+  testar com tempo baixo segurando mais. O teclado ficou com byte 22 = 0 e página 3 restaurada.
+- **Camadas pelo app — TESTADAS E APROVADAS pelo usuário (2026-12-09)**, receptor: Fn + J trocada, FN2 ligada pelo
+  Alt direito (FN2 + J = b), Toque rápido (Caps: toque = Esc, segurar = Caps) com **tempo curto** e voltar tudo ao
+  padrão. Com tempo curto, segurar faz a função normal (o "b ao segurar" de antes era o tempo alto). As teclas sem
+  troca no toque continuam normais com a Tap ligada (página 3 zerada = cai na página 0).
 
 ## Trocar tecla pelo receptor (`capturas/teclado_remap_dongle.pcap`, 2026-10-31) — TESTADO
 - **cmd `0x01`, TOTAL `0x25` = 37 pacotes = 512 bytes** = a mesma tabela de 128 × 4 do cabo (0x03 página 0).
@@ -235,10 +280,14 @@ cada pacote e responde pelo **ep 0x82**):
 - O app só grava o bloco depois de lê-lo (alterar/aplicar_por_tecla), então preserva o modo. Nas gravações antigas do
   software oficial pelo cabo, os blocos enviados tinham byte 27 = 00.
 - As trocas de tecla e as macros só valem com 00 (Windows).
+- **Gravar também funciona (2026-12-09, app pelo cabo, confirmado pelo usuário)**: bloco com byte 27 = 01 põe o teclado
+  no modo Mac e 00 volta ao Windows, igual a Fn+Q / Fn+W. App: aba Geral (`Api.teclado_modo`).
 
 ### Trava da tecla Win (Fn + Win) = byte 15 do bloco (2026-11-01)
 - Lido pelo receptor no modo Windows: Win funcionando → `bloco[15] = 00`; depois de Fn+Win (Win travada) → `01`.
 - Só tem efeito no modo Windows (no Mac a Win vira Cmd). Era a causa de "a Win só funciona com Fn+Q".
+- **Gravar também funciona (2026-12-09, confirmado pelo usuário)**: 01 trava a Win (o menu Iniciar não abre), 00 solta.
+  App: aba Geral (`Api.teclado_trava_win`).
 
 ### Modificadores na macro (`capturas/teclado_macro_shift.pcap`, 2026-11-01) — saiu "A" maiúsculo
 - m8 = Shift↓ A↓ A↑ Shift↑: eventos `10 03 1d e1 | 00 00 4e 04 | 80 02 80 04 | 90 00 00 e1`.

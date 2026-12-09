@@ -153,7 +153,7 @@ Fonte: `capturas/bateria_conexao.pcap` (só abrir o app, sem mudar nada).
 | `30` | Fire button | **`INTERVALO VEZES`** (5..255 / 0..255, 0 = enquanto segurar). Triple Fire = `32 03`; Number 2 + Interval 100 = `64 02` (`capturas/mouse_triple_fire.pcap`, `mouse_disparo.pcap`) |
 | `40` | Sensitivity | `01 00` no botão 6 (provável ciclo de DPI) — testar |
 | `60` | Disable key | `00 00` |
-| `70` | Keyboard | `00 04` → P2 = código HID da tecla (0x04 = A); P1 provavelmente modificadores (Ctrl/Shift...) |
+| `70` | Keyboard | `00 04` → P2 = código HID da tecla (0x04 = A); P1 = modificadores, bits HID 1 Ctrl, 2 Shift, 4 Alt, 8 Win (testado pelo app em 2026-12-09: Ctrl+C, Shift+letra, Win+D) |
 | `80` | Multimedia / System shortcut | código *consumer* 16 bits LE: `e9 00` = 0x00E9 Volume + (multimedia), `6f 00` = 0x006F Brilho + (system shortcut) — confirmados pelo usuário |
 | `90` | Macro key | **`(MODO<<4 | IDX) VEZES`**: IDX = índice do botão (cada botão guarda a sua macro), MODO 1 = até soltar, 2 = N vezes, 4 = até apertar de novo; VEZES = 0 fora do modo 2 |
 - "Mouse Features" deste mouse só tem os 5 cliques + **Triple Fire**: **não há duplo clique nem rolagem** (os textos existem no

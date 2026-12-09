@@ -29,9 +29,14 @@ const FX = [
 const FX_APP = [
   ["musica", "Música", "As teclas seguem o som que sai do PC. Só funciona com o app aberto (a bandeja conta).",
     "linear-gradient(0deg,#2DFF6A 0 35%,#FFD400 35% 65%,#FF2A2A 65%)", [["barras", "Barras"], ["pulso", "Pulso"]]],
+  ["mapa", "Mapa de digitação", "As teclas mais usadas esquentam: azul nas pouco usadas, vermelho nas mais usadas. Conta só quantas vezes cada tecla foi apertada (nunca o texto), no seu PC. Só funciona com o app aberto (a bandeja conta).",
+    "linear-gradient(90deg,#2A4BFF,#2DFF6A,#FFD400,#FF2A2A)", [["aovivo", "Ao vivo"], ["hoje", "Hoje"], ["sempre", "Desde sempre"]]],
+  ["aviso", "Aviso", "O teclado fica na cor escolhida e avisa por cima: Caps Lock e Num Lock acesos quando ligados, Scroll Lock vermelho com o microfone em uso, F1–F12 pulsando em vermelho com bateria abaixo de 20 % e um clarão quando chega notificação do Windows. Só funciona com o app aberto (a bandeja conta).",
+    "linear-gradient(90deg,#2A1650 0 30%,#FFFFFF 30% 40%,#2A1650 40% 75%,#FF2A2A 75% 85%,#2A1650 85%)", [["fraco", "Fundo fraco"], ["forte", "Fundo forte"]]],
 ];
 const fxApp = (id) => FX_APP.find((f) => f[0] === id);
 let appSel = null;                                                  // efeito do app aberto no painel
+let corForcada = false;                                             // cor posta pelo Aviso, não escolhida
 let appOpcoes = { modo: "barras", sensibilidade: 3, cor: null };    // null = colorido
 const GRUPOS = [["fixos", "Fixos"], ["ondas", "Ondas e cores"], ["toque", "Ao toque"], ["meus", "Do app"]];
 const PALETA = ["FF0000", "FF8800", "FFFF00", "00FF00", "00FFFF", "0000FF", "9B4DFF", "FF00FF", "FFFFFF"];
@@ -343,7 +348,7 @@ function pintarPrevia() {
     if (f[2] === "Shadow_disappear") anima.alfa.fill(200);
   }
   anima.velocidade = p.velocidade ?? 2;
-  anima.brilho = p.brilho ?? 4;
+  anima.brilho = p.brilho ?? 9;
 }
 
 let antes = 0, proxSimulado = 0;
@@ -369,7 +374,7 @@ function quadro(agora) {
       proxSimulado = agora + (a.nome === "Ripples_shining" ? 1300 : 220 + Math.random() * 380);
     }
   } else if (!a.parado) { for (let n = 0; n < 40; n++) passoEfeito(a); a.parado = true; }
-  const luz = a.brilho === 0 ? 0 : 0.35 + a.brilho * 0.1625;
+  const luz = a.brilho === 0 ? 0 : 0.35 + a.brilho * 0.0722;
   T.forEach((k, i) => {
     let cor, alfa;
     if (a.tipo === "ciclo") {
@@ -422,14 +427,14 @@ function desenharLuz() {
   $("t-ef-nome").textContent = app ? app[1] : atual ? (EFEITOS_PT[atual[2]] || atual[2]) : teclado.efeito_nome === "OFF" ? EFEITOS_PT.OFF : "—";
   $("t-ef-orig").textContent = atual ? `No software oficial: ${atual[2].replace(/_/g, " ")}` : "";
   $("t-ef-desc").textContent = app ? "efeito do app, ajuste ao lado." : atual ? atual[7] : teclado.efeito_nome === "OFF" ? "luz apagada. Escolha um efeito para acender." : "";
-  const passos = (alvo, chave, rotulo) => $(alvo).replaceChildren(...[0, 1, 2, 3, 4].map((v) => {
+  const passos = (alvo, chave, rotulo, n = 5) => $(alvo).replaceChildren(...Array.from({ length: n }, (_, v) => {
     const b = document.createElement("button");
     b.type = "button"; b.textContent = v; b.setAttribute("role", "radio");
     b.setAttribute("aria-checked", String(previa[chave] === v)); b.setAttribute("aria-label", `${rotulo} ${v}`);
     b.addEventListener("click", () => { previa[chave] = v; atualizarLuz(); aplicarLuz(); });
     return b;
   }));
-  passos("t-brilho", "brilho", "Brilho");
+  passos("t-brilho", "brilho", "Brilho", 10);
   passos("t-vel", "velocidade", "Velocidade");
   // controles que o efeito não aceita ficam invisíveis mas ocupam o espaço: a tela não muda de tamanho
   const mostrar = (id, sim) => { const e = $(id); e.classList.toggle("oculto", !sim); e.inert = !sim; };
@@ -467,6 +472,11 @@ function abrirApp(id) {
   appSel = id;
   const e = teclado.efeito_app;
   if (e && e.nome === id) appOpcoes = { ...appOpcoes, ...e.opcoes };
+  const modos = fxApp(id)[4];  // cada efeito tem os próprios modos (o de outro efeito seria recusado)
+  if (!modos.some(([v]) => v === appOpcoes.modo)) appOpcoes.modo = modos[0][0];
+  // o Aviso não tem colorido e precisa de uma cor; a cor posta por ele não pode desligar o Colorido da Música
+  if (corForcada && id !== "aviso") { appOpcoes.cor = null; corForcada = false; }
+  if (id === "aviso" && !appOpcoes.cor) { appOpcoes.cor = "9B4DFF"; corForcada = true; }
   $("a-erro").textContent = "";
   desenharLuz();
   pintarPrevia();
@@ -488,6 +498,11 @@ function desenharApp() {
     return b;
   }));
   seg("a-modo", f[4], "modo");
+  const mapa = f[0] === "mapa";  // cores sempre frio → quente e sem sensibilidade
+  $("a-sens").parentElement.hidden = mapa || f[0] === "aviso";
+  $("a-paleta").parentElement.hidden = mapa;
+  $("a-colorido").closest("label").hidden = f[0] === "aviso";
+  $("a-zerar").hidden = !mapa || appOpcoes.modo === "aovivo";
   seg("a-sens", [1, 2, 3, 4, 5].map((n) => [n, String(n)]), "sensibilidade");
   $("a-modo").classList.add("segmentos");
   $("a-colorido").checked = !appOpcoes.cor;
@@ -495,7 +510,7 @@ function desenharApp() {
     const b = document.createElement("button");
     b.type = "button"; b.className = "cor"; b.style.background = `#${hex}`; b.setAttribute("aria-label", `Cor #${hex}`);
     b.setAttribute("aria-pressed", String(appOpcoes.cor === hex));
-    b.addEventListener("click", () => { appOpcoes.cor = hex; desenharApp(); });
+    b.addEventListener("click", () => { appOpcoes.cor = hex; corForcada = false; desenharApp(); });
     return b;
   }));
   const mudou = !ligado || JSON.stringify(e.opcoes) !== JSON.stringify(appOpcoes);
@@ -509,6 +524,13 @@ function desenharApp() {
 $("a-colorido").addEventListener("change", () => {
   appOpcoes.cor = $("a-colorido").checked ? null : (PALETA[0]);
   desenharApp();
+});
+$("a-zerar").addEventListener("click", async () => {
+  const qual = appOpcoes.modo === "hoje" ? "de hoje" : "desde sempre";
+  if (!confirm(`Zerar a contagem ${qual}? Não dá para desfazer.`)) return;
+  let r;
+  try { r = await window.pywebview.api.mapa_zerar(appOpcoes.modo); } catch (err) { r = { ok: false, erro: String(err) }; }
+  if (r && r.ok) chipT("Contagem zerada", "ok"); else $("a-erro").textContent = (r && r.erro) || "erro desconhecido";
 });
 $("a-ligar").addEventListener("click", async () => {
   $("a-erro").textContent = "";
@@ -628,6 +650,7 @@ async function gravarT(chamada) {
   }
   gravandoT = false;
   luzQueEsperou();
+  desenharGeral(teclado);  // a aba Geral volta a mostrar o que está no teclado (ex.: interruptor da Win)
   chipT("Não gravou", "falha");
   $("t-erro").textContent = `Não deu para gravar: ${(r && r.erro) || "erro desconhecido"}`;
   if ($("teclado").dataset.aba !== "luz") $("t-aviso2").textContent = $("t-erro").textContent;
@@ -649,9 +672,36 @@ function desenharGeral(t) {
     b.addEventListener("click", () => { if (n !== t.debounce) gravarT(() => window.pywebview.api.teclado_debounce(n)); });
     return b;
   }));
+  const modos = $("t-modo");
+  if (!modos.children.length) {  // criados uma vez só: recriar a cada leitura tiraria o foco do teclado
+    modos.append(...[["Windows", false], ["Mac", true]].map(([nome, mac]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = nome; b.setAttribute("role", "radio"); b.dataset.mac = String(mac);
+      b.addEventListener("click", () => { if (teclado.modo_mac !== mac) gravarT(() => window.pywebview.api.teclado_modo(mac)); });
+      return b;
+    }));
+  }
+  for (const b of modos.children) b.setAttribute("aria-checked", String(String(t.modo_mac) === b.dataset.mac));
+  const trava = $("t-trava-win");
+  trava.checked = !!t.trava_win;
+  trava.disabled = t.modo_mac === true;  // no modo Mac a Win vira Cmd e a trava não vale
+  $("t-trava-txt").textContent = t.modo_mac
+    ? "Só vale no modo Windows."
+    : "Travada, a Win não abre o menu Iniciar no meio do jogo. No teclado: Fn + Win.";
+  const aviso = $("k-modo");
+  aviso.replaceChildren();
+  if (t.modo_mac) {
+    const ir = document.createElement("button");
+    ir.type = "button"; ir.className = "link"; ir.textContent = "Passar para o modo Windows";
+    ir.addEventListener("click", () => gravarT(() => window.pywebview.api.teclado_modo(false)));
+    aviso.append("O teclado está no modo Mac: as trocas e as macros não valem. ", ir);
+  }
+  aviso.hidden = !t.modo_mac;  // no modo Windows o título da aba já lembra do Fn + W
   $("t-fw").textContent = t.firmware ? `V${t.firmware}` : "—";
   $("t-lido").textContent = hora(t.lido_em);
 }
+
+$("t-trava-win").addEventListener("change", (ev) => gravarT(() => window.pywebview.api.teclado_trava_win(ev.target.checked)));
 
 // ---------- estado ----------
 let ultimoLidoT = "";

@@ -1,6 +1,6 @@
 # Peripheral — Gerenciador de Periféricos
 
-**Versão: build beta 1.0** (`1.0.0b3`) · Windows 11 · licença [GPL-3.0](LICENSE)
+**Versão: build beta 1.0** (`1.0.0b4`) · Windows 11 · licença [GPL-3.0](LICENSE)
 
 App leve que configura o teclado **Aula F99 Pro** e o mouse **Fire Phoenix BK-R6X** sem os softwares oficiais.
 Os fabricantes não publicam o protocolo: ele foi descoberto gravando pela USB (USBPcap + Wireshark) o que os
@@ -16,15 +16,21 @@ softwares oficiais mandam, e reimplementado em Python com hidapi. O protocolo es
 - **Macro gravada no mouse** (uma por botão; roda sem o app): repetir N vezes, até soltar ou até apertar de novo
 
 **Teclado F99 Pro** (cabo, receptor 2.4G ou Bluetooth)
-- 15 efeitos de luz com brilho, velocidade, cor e modo colorido, com prévia animada (o firmware do F99 Pro não
-  tem Shadow_disappear, Retinue scanning nem Rotating storm; o software oficial também os esconde)
+- 15 efeitos de luz com brilho (0 a 9), velocidade, cor e modo colorido, com prévia animada (o firmware do F99 Pro
+  não tem Shadow_disappear, Retinue scanning nem Rotating storm; o software oficial também os esconde)
 - Luz por tecla (pintar cada tecla)
-- Trocar a função das teclas (outra tecla, atalho, multimídia, desativar)
+- Trocar a função das teclas (outra tecla, atalho, multimídia, desativar) nas camadas Normal, Com Fn, FN2 e
+  Toque rápido
+- Modo Windows/Mac e trava da tecla Win
 - **Macros gravadas no teclado** (rodam sem o app): sequências com espera, Ctrl/Shift/Alt/Win, repetir N vezes,
   enquanto segurar ou até apertar outra tecla
 - Tempo de sono e debounce
 - **Efeito Música** (feito pelo app): as teclas seguem o som do PC, em barras de espectro ou pulsando com o
   grave. Só funciona com o app aberto (a bandeja conta), pelo cabo ou pelo receptor
+- **Mapa de digitação** (feito pelo app): as teclas mais usadas esquentam de cor (azul → vermelho), ao vivo, hoje
+  ou desde sempre. Conta só quantas vezes cada tecla foi apertada, nunca o texto, e guarda no próprio PC
+- **Aviso** (feito pelo app): o teclado fica numa cor e avisa por cima — Caps/Num Lock, microfone em uso, bateria
+  baixa e notificações do Windows
 
 **Interface**: trilho com os aparelhos, busca "O que você quer fazer?", cenas (um clique aplica DPI, taxa e luz
 de uma vez) e ajustes simples que gravam na hora, com Desfazer.

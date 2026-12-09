@@ -3,7 +3,7 @@
 Uso:
     python tools/teclado.py ler                  # conexão, firmware e bloco de configuração
     python tools/teclado.py efeito 11            # 1 = Fixed_on ... 11 = Neon_stream ... 18 = Rotating storm
-    python tools/teclado.py brilho 2             # 0..4, do efeito atual
+    python tools/teclado.py brilho 2             # 0..9, do efeito atual
     python tools/teclado.py velocidade 2         # 0..4, do efeito atual
     python tools/teclado.py sono 5               # 1 / 1.5 / 2 / 3 / 4 / 5 / 10 / 15 / 20 min
     python tools/teclado.py debounce 2           # estágio 1..4
@@ -42,7 +42,7 @@ def main():
     sub = ap.add_subparsers(dest="acao", required=True)
     sub.add_parser("ler")
     sub.add_parser("efeito").add_argument("numero", type=int, choices=range(1, len(EFEITOS) + 1))
-    sub.add_parser("brilho").add_argument("valor", type=int, choices=range(5))
+    sub.add_parser("brilho").add_argument("valor", type=int, choices=range(10))
     sub.add_parser("velocidade").add_argument("valor", type=int, choices=range(5))
     sub.add_parser("sono").add_argument("minutos", type=float, choices=SONO_MIN)
     sub.add_parser("debounce").add_argument("estagio", type=int, choices=range(1, 5))

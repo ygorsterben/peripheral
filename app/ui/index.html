@@ -189,7 +189,7 @@ window.addEventListener("unhandledrejection", (e) => __reg(`PROMESSA ${e.reason}
 <label class="interruptor"><span>Colorido</span><input type="checkbox" id="a-colorido"></label></div>
 <span class="pequeno" id="a-situacao"></span>
 <div class="erro" id="a-erro" role="alert"></div>
-<div class="rodape"><button class="botao" id="a-desligar">Desligar</button><button class="botao principal" id="a-ligar">Ligar no teclado</button></div>
+<div class="rodape"><button class="botao" id="a-zerar" hidden>Zerar contagem</button><button class="botao" id="a-desligar">Desligar</button><button class="botao principal" id="a-ligar">Ligar no teclado</button></div>
 </div>
 </div>
 </div>
@@ -224,6 +224,15 @@ window.addEventListener("unhandledrejection", (e) => __reg(`PROMESSA ${e.reason}
 <div class="aba" data-aba="teclas" hidden>
 <div class="duas-colunas">
 <div class="coluna">
+<div class="segmentos" id="k-camadas" role="radiogroup" aria-label="Camada" style="align-self: flex-start">
+<button type="button" role="radio" data-camada="normal">Normal</button>
+<button type="button" role="radio" data-camada="fn">Com Fn</button>
+<button type="button" role="radio" data-camada="fn2">FN2</button>
+<button type="button" role="radio" data-camada="toque">Toque rápido</button>
+</div>
+<span class="pequeno" id="k-camada-ajuda"></span>
+<div id="k-toque" class="linha" hidden><label for="k-tempo">Tempo do toque</label>
+<span class="pequeno">curto</span><input type="range" id="k-tempo" min="1" max="127" step="1"><span class="pequeno">longo</span></div>
 <div><h2 id="k-titulo">Escolha uma tecla no desenho</h2><span class="pequeno" id="k-agora"></span></div>
 <div class="segmentos" id="k-tipos" role="radiogroup" aria-label="O que a tecla faz" style="align-self: flex-start">
 <button type="button" role="radio" data-tipo="padrao">Padrão</button>
@@ -231,7 +240,9 @@ window.addEventListener("unhandledrejection", (e) => __reg(`PROMESSA ${e.reason}
 <button type="button" role="radio" data-tipo="midia">Multimídia</button>
 <button type="button" role="radio" data-tipo="macro">Macro</button>
 <button type="button" role="radio" data-tipo="desativar">Desativar</button>
+<button type="button" role="radio" data-tipo="fn2">Liga a FN2</button>
 </div>
+<p class="ajuda" id="k-aviso-camada" hidden></p>
 <div id="k-tecla" class="linha-tecla" hidden>
 <div class="linha"><div class="segmentos soltos" id="k-mods"></div><b class="combo" id="k-combo">—</b></div>
 <button type="button" class="captura" id="k-capturar">Clique aqui e aperte a tecla</button>
@@ -258,7 +269,7 @@ window.addEventListener("unhandledrejection", (e) => __reg(`PROMESSA ${e.reason}
 </div>
 <div class="coluna">
 <div class="entre"><h2>Teclas trocadas</h2><span class="pequeno" id="k-conta">nenhuma</span></div>
-<span class="pequeno">Não funcionou? Aperte <b>Fn + W</b>: as trocas só valem no modo Windows (Fn + Q é o modo Mac).</span>
+<span class="pequeno" id="k-modo" hidden></span>
 <ul class="lista-trocas" id="k-lista"></ul>
 <div class="rodape">
 <button type="button" class="link discreto esquerda" id="k-tudo-padrao">Voltar tudo ao padrão</button>
@@ -276,6 +287,12 @@ window.addEventListener("unhandledrejection", (e) => __reg(`PROMESSA ${e.reason}
 <div><h2>Resposta das teclas</h2>
 <div class="segmentos" id="t-debounce" role="radiogroup" aria-label="Resposta das teclas (debounce)" style="align-self: flex-start"></div>
 <span class="pequeno">Filtro contra toque duplo (debounce). 1 = mais rápido, 4 = mais seguro. Suba se uma tecla digitar duas vezes.</span></div>
+<div><h2>Modo do teclado</h2>
+<div class="segmentos" id="t-modo" role="radiogroup" aria-label="Modo do teclado" style="align-self: flex-start"></div>
+<span class="pequeno">Trocas de teclas e macros só valem no modo Windows. No teclado: Fn + W (Windows) ou Fn + Q (Mac).</span></div>
+<div><h2>Tecla Win</h2>
+<label class="interruptor" style="max-width: 260px"><span>Travar a tecla Win</span><input type="checkbox" id="t-trava-win" aria-describedby="t-trava-txt"></label>
+<span class="pequeno" id="t-trava-txt">Travada, a Win não abre o menu Iniciar no meio do jogo. No teclado: Fn + Win.</span></div>
 <div><h2>Teclado</h2><span>Firmware <b id="t-fw">—</b></span><span class="pequeno">Lido às <span id="t-lido">—</span></span></div>
 </div>
 </div>

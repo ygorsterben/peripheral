@@ -16,17 +16,18 @@ import hid
 
 from perifericos import ErroPeriferico, NaoSuportado, SemResposta, mouse as _m, teclado as _t
 from perifericos.mouse import ESPERA_MAX, Mouse, ler_funcao
-from perifericos.teclado import COLORIDO, EFEITOS, IDX_DEBOUNCE, IDX_EFEITO, IDX_SONO, Teclado, cor_do_efeito
+from perifericos.teclado import (COLORIDO, EFEITOS, IDX_DEBOUNCE, IDX_EFEITO, IDX_MODO_MAC, IDX_SONO, IDX_TOQUE, IDX_TRAVA_WIN,
+                                 Teclado, cor_do_efeito)
 
-from .dados import (PASTA_DADOS, cores_por_tecla, cores_teclado, gravar_atomico, guardar_cores_teclado,
+from .dados import (PASTA_DADOS, camadas_trocadas, cores_por_tecla, cores_teclado, gravar_atomico, guardar_cores_teclado,
                     macros_guardadas, macros_mouse, teclas_trocadas)
+from . import efeitos as efeitos_app
 from .efeitos import EFEITOS as EFEITOS_APP
 
 INTERVALO = 60          # segundos entre leituras automáticas
-def faixa_luz(valor, padrao=None):
-    """Brilho/velocidade valem 0..4. Efeito nunca ajustado guarda o valor de fábrica (brilho 9): gravar isso de volta
-    apaga ou embaralha a luz, então fora da faixa vira `padrao` (None = a tela mantém o valor atual)."""
-    return valor if 0 <= valor <= 4 else padrao
+def faixa_luz(valor, padrao=None, maximo=4):
+    """Velocidade vale 0..4 e brilho 0..9 (`maximo`). Fora da faixa vira `padrao` (None = a tela mantém o valor atual)."""
+    return valor if 0 <= valor <= maximo else padrao
 
 
 QUADROS_POR_S = 20      # cor ao vivo (efeitos do app); o software oficial manda ~20 quadros/s pelo cabo
@@ -71,8 +72,14 @@ class Carteiro(threading.Thread):
         self._efeito_info = None     # {"nome", "opcoes", "situacao": "ligado"|"esperando", "erro"}
         self.ultimo_quadro = None
         self._enviou_quadro = False  # algum quadro chegou ao teclado desde que o efeito ligou
+        efeitos_app.BATERIAS = self.baterias  # o efeito Aviso pisca com bateria baixa
 
     # -- estado (lido pela interface em outra thread)
+
+    def baterias(self):
+        """{aparelho: %} só dos conectados agora (a cópia salva pode estar velha)."""
+        with self._trava:
+            return {n: e.get("bateria") for n, e in self.estado.items() if isinstance(e, dict) and e.get("conectado")}
 
     def _carregar(self):
         base = {"mouse": {"conectado": False}, "teclado": {"conectado": False}}
@@ -382,15 +389,18 @@ class Carteiro(threading.Thread):
             valores = {
                 "conectado": True, "conexao": t.conexao, "firmware": versao,
                 "bateria": t.bateria if t.bateria is not None else anterior.get("bateria"),
-                "efeito": ef, "efeito_nome": nome, "brilho": faixa_luz(b[par], 4), "velocidade": faixa_luz(b[par + 1] >> 4, 2),
+                "efeito": ef, "efeito_nome": nome, "brilho": faixa_luz(b[par], 9, 9), "velocidade": faixa_luz(b[par + 1] >> 4, 2),
                 "colorido": b[par + 1] & 0x0F == COLORIDO,
                 "cor": cor_do_efeito(cores, ef, min(b[par + 1] & 0x0F, 6)).hex().upper(),
                 "sono_min": b[IDX_SONO] / 2, "debounce": b[IDX_DEBOUNCE] + 1, "lido_em": _agora(),
+                # None = valor fora de 0/1 (desconhecido): a tela não marca nada
+                "modo_mac": {0: False, 1: True}.get(b[IDX_MODO_MAC]), "trava_win": {0: False, 1: True}.get(b[IDX_TRAVA_WIN]),
                 "por_tecla": cores_por_tecla(),
                 "teclas": teclas_trocadas(),
+                "camadas": camadas_trocadas(), "toque": b[IDX_TOQUE],  # toque = tempo da Tap (0 = desligada)
                 "macros": macros_guardadas(),
                 # brilho/velocidade/colorido e cor de cada efeito (1..18), para a tela mostrar ao escolher outro efeito
-                "efeitos": {str(hw): {"brilho": faixa_luz(b[56 + 2 * hw]), "velocidade": faixa_luz(b[57 + 2 * hw] >> 4),
+                "efeitos": {str(hw): {"brilho": faixa_luz(b[56 + 2 * hw], None, 9), "velocidade": faixa_luz(b[57 + 2 * hw] >> 4),
                                       "colorido": b[57 + 2 * hw] & 0x0F == COLORIDO,
                                       "cor": cor_do_efeito(cores, hw, min(b[57 + 2 * hw] & 0x0F, 6)).hex().upper()}
                             for hw in range(1, 19)},

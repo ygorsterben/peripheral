@@ -5,14 +5,14 @@ import time
 
 from perifericos.mouse import (BOTAO_TRAVADO, BOTOES_PADRAO, FUNCOES_ATALHO, FUNCOES_MIDIA, arredondar_dpi, botao_macro,
                                montar_funcao, montar_macro)
-from perifericos.teclado import (ENTRADA_SEM_FUNCAO, entrada_macro, entrada_midia, entrada_tecla, montar_macros,
-                                 montar_tabela_teclas, mudar_cor)
+from perifericos.teclado import (ENTRADA_FN2, ENTRADA_SEM_FUNCAO, IDX_TOQUE, entrada_macro, entrada_midia, entrada_tecla,
+                                 montar_macros, montar_tabela_teclas, mudar_cor)
 
 from . import NOME, VERSAO
-from .dados import (PASTA_DADOS, cores_por_tecla, cores_teclado, gravar_atomico, guardar_cores_por_tecla,
-                    guardar_cores_teclado, guardar_macro_mouse, guardar_macros, guardar_teclas_trocadas,
-                    macros_guardadas, macros_mouse_estrito)
-from .efeitos import EFEITOS as EFEITOS_APP, teclas_acesas
+from .dados import (ARQUIVO_CAMADAS, ARQUIVO_TECLAS, PASTA_DADOS, camadas_trocadas, cores_por_tecla, cores_teclado, gravar_atomico, guardar_camadas,
+                    guardar_cores_por_tecla, guardar_cores_teclado, guardar_macro_mouse, guardar_macros,
+                    guardar_teclas_trocadas, macros_guardadas, macros_mouse_estrito, teclas_trocadas)
+from .efeitos import CONTAGEM, EFEITOS as EFEITOS_APP, MapaDigitacao, teclas_acesas
 from .sistema import registrar
 
 ARQUIVO_PREFERENCIAS = PASTA_DADOS / "preferencias.json"
@@ -102,11 +102,21 @@ class Api:
         self.salvar_preferencia("efeito_app", None)
         return self._carteiro.desligar_efeito()
 
+    def mapa_zerar(self, modo):
+        """Zera a contagem do mapa de digitação ("hoje", "sempre" ou "aovivo")."""
+        if modo not in MapaDigitacao.MODOS:
+            return {"ok": False, "erro": f"modo desconhecido: {modo}"}
+        CONTAGEM.zerar(modo)
+        return {"ok": True}
+
     def efeito_app_previa(self, nome, opcoes):
         """Teclas acesas do quadro atual {nome: "RRGGBB"}, para a prévia na tela. Com o efeito ligado vem o que está
         indo para o teclado; desligado, um efeito só para a prévia (para depois de 5 s sem pedidos)."""
-        if self._carteiro.ultimo_quadro is not None:
-            return teclas_acesas(self._carteiro.ultimo_quadro)
+        quadro = self._carteiro.ultimo_quadro
+        if quadro is not None:
+            ligado = self._carteiro.ler_estado()["teclado"].get("efeito_app")
+            if ligado and ligado.get("nome") == str(nome):  # o ligado é outro: prévia própria
+                return teclas_acesas(quadro)
         classe = EFEITOS_APP.get(str(nome))
         try:
             if classe is None:
@@ -154,8 +164,8 @@ class Api:
             return {"ok": False, "erro": "efeito ainda não suportado pelo app"}
         if efeito in EFEITOS_SEM_FIRMWARE:
             return {"ok": False, "erro": "este teclado não tem esse efeito (a luz apagaria)"}
-        if not (0 <= int(brilho) <= 4 and 0 <= int(velocidade) <= 4):
-            return {"ok": False, "erro": "brilho e velocidade vão de 0 a 4"}
+        if not (0 <= int(brilho) <= 9 and 0 <= int(velocidade) <= 4):
+            return {"ok": False, "erro": "brilho vai de 0 a 9 e velocidade de 0 a 4"}
         self._sem_efeito_app()
 
         def gravar(t):
@@ -177,49 +187,110 @@ class Api:
             copia_no_pc(guardar_cores_por_tecla, cores)
         return self._carteiro.executar("teclado", gravar, limite=90)
 
-    def teclado_teclas(self, trocas, macros=None):
-        """Grava a tabela de teclas: {tecla: {"tipo": "tecla"|"midia"|"atalho"|"macro"|"desativar", "valor": ...}}.
-        Teclas fora de `trocas` ficam no padrão. `macros` = [{"nome", "eventos": [[solta, ms, tecla], ...]}] (sem
-        ele, vale a cópia guardada); tipo "macro" tem valor = posição na lista."""
+    @staticmethod
+    def _entrada_tecla(nome, f, camada, n_macros):
+        """4 bytes da tabela para uma troca {"tipo", "valor", ...}. `n_macros` None = não conferir o número da macro."""
+        tipo = f["tipo"]
+        if tipo == "fn2":
+            if camada != "normal":
+                raise ValueError("só a camada normal tem a tecla que liga a FN2")
+            return ENTRADA_FN2
+        if tipo == "macro":
+            if n_macros is not None and not 0 <= int(f["valor"]) < n_macros:
+                raise ValueError(f"a tecla {nome} aponta para uma macro que não existe")
+            return entrada_macro(int(f["valor"]), int(f.get("vezes", 1)), str(f.get("modo", "vezes")))
+        if tipo == "tecla":
+            return entrada_tecla(int(f["valor"]), int(f.get("modificadores", 0)))
+        if tipo in ("midia", "atalho"):
+            return entrada_midia((FUNCOES_MIDIA if tipo == "midia" else FUNCOES_ATALHO)[f["valor"]])
+        if tipo == "desativar":
+            return ENTRADA_SEM_FUNCAO
+        raise ValueError(f"tipo desconhecido: {tipo}")
+
+    @classmethod
+    def _tabelas(cls, normal, camadas, n_macros):
+        """{camada: 512 bytes} das 4 camadas. A tecla que liga a FN2 vai também nas camadas Fn e FN2 (como o software:
+        segurando ela, continua sendo FN2)."""
+        fn2 = [n for n, f in normal.items() if f["tipo"] == "fn2"]
+        tabelas = {"normal": montar_tabela_teclas({n: cls._entrada_tecla(n, f, "normal", n_macros) for n, f in normal.items()})}
+        for c in ("fn", "fn2", "toque"):
+            entradas = {n: cls._entrada_tecla(n, f, c, n_macros) for n, f in camadas.get(c, {}).items()}
+            if c != "toque":
+                entradas.update({n: ENTRADA_FN2 for n in fn2})
+            tabelas[c] = montar_tabela_teclas(entradas, c)
+        return tabelas
+
+    def teclado_teclas(self, trocas, macros=None, camadas=None, tempo_toque=None):
+        """Grava as trocas de teclas: {tecla: {"tipo": "tecla"|"midia"|"atalho"|"macro"|"desativar"|"fn2", "valor": ...}}.
+        Teclas fora das trocas ficam no padrão. `macros` = [{"nome", "eventos": [[solta, ms, tecla], ...]}] (sem ele,
+        vale a cópia guardada); tipo "macro" tem valor = posição na lista. `camadas` = {"fn", "fn2", "toque": trocas}
+        (sem ele, só a camada normal, como antes); `tempo_toque` 1..127 = tempo da Tap, ligada só se há trocas no toque.
+        Das outras camadas, só grava as páginas que mudaram em relação à cópia no PC (cada página leva 37 pacotes sem fio)."""
+        trocas = trocas or {}
         try:
             macros = macros_guardadas() if macros is None else [
                 {"nome": str(m["nome"]), "eventos": [[bool(e[0]), int(e[1]), int(e[2])] for e in m["eventos"]]}
                 for m in macros]
             bloco_macros = montar_macros([(m["nome"], m["eventos"]) for m in macros]) if macros else None
-            entradas = {}
-            for nome, f in (trocas or {}).items():
-                if f["tipo"] == "macro":
-                    if not 0 <= int(f["valor"]) < len(macros):
-                        raise ValueError(f"a tecla {nome} aponta para uma macro que não existe")
-                    entradas[nome] = entrada_macro(int(f["valor"]), int(f.get("vezes", 1)), str(f.get("modo", "vezes")))
-                elif f["tipo"] == "tecla":
-                    entradas[nome] = entrada_tecla(int(f["valor"]), int(f.get("modificadores", 0)))
-                elif f["tipo"] in ("midia", "atalho"):
-                    tabela = FUNCOES_MIDIA if f["tipo"] == "midia" else FUNCOES_ATALHO
-                    entradas[nome] = entrada_midia(tabela[f["valor"]])
-                elif f["tipo"] == "desativar":
-                    entradas[nome] = ENTRADA_SEM_FUNCAO
-                else:
-                    raise ValueError(f"tipo desconhecido: {f['tipo']}")
-            tabela_bytes = montar_tabela_teclas(entradas)
+            if camadas is None:
+                tabelas = {"normal": montar_tabela_teclas(
+                    {n: self._entrada_tecla(n, f, "normal", len(macros)) for n, f in trocas.items()})}
+                paginas, novas, alvo_toque = ["normal"], None, None
+            else:
+                novas = {c: dict(camadas.get(c) or {}) for c in ("fn", "fn2", "toque")}
+                tabelas = self._tabelas(trocas, novas, len(macros))
+                copia = camadas_trocadas()
+                try:  # o que o teclado tem, pela cópia no PC; cópia ausente ou estragada = gravar tudo
+                    for arq in (ARQUIVO_TECLAS, ARQUIVO_CAMADAS):
+                        json.loads(arq.read_text(encoding="utf-8"))
+                    if copia.get("incerto"):
+                        raise ValueError("gravação anterior incompleta")
+                    antigas = self._tabelas(teclas_trocadas(), copia, None)
+                except (OSError, KeyError, ValueError, TypeError):
+                    antigas = {}
+                paginas = ["normal"] + [c for c in ("fn", "fn2", "toque") if tabelas[c] != antigas.get(c)]
+                # Tap: liga com trocas no toque; desliga só se foi o app que ligou (não mexe numa Tap do software oficial)
+                alvo_toque = 0 if copia["toque"] or copia.get("tempo_toque") else None
+                if novas["toque"]:
+                    alvo_toque = int(tempo_toque if tempo_toque is not None else 40)
+                    if not 1 <= alvo_toque <= 127:
+                        raise ValueError("o tempo do toque vai de 1 a 127")
         except (KeyError, ValueError, TypeError) as e:
             return {"ok": False, "erro": f"troca inválida: {e}"}
 
-        usa_macro = bool(bloco_macros) and any(f["tipo"] == "macro" for f in (trocas or {}).values())
+        todas = [trocas] + (list(novas.values()) if novas else [])
+        usa_macro = bool(bloco_macros) and any(f["tipo"] == "macro" for c in todas for f in c.values())
 
         def gravar(t):
             if usa_macro:
                 t.gravar_macros(bloco_macros)  # macros antes da tabela: se falhar, nenhuma tecla aponta para macro ausente
-            t.gravar_teclas(tabela_bytes)
-            copia_no_pc(guardar_teclas_trocadas, trocas or {})
+            if novas is not None:  # marca a cópia (sem perder as trocas): se algo falhar no meio, o próximo gravar manda tudo
+                # direto (sem copia_no_pc): se nem a marca grava, não mexe no teclado; leva o tempo da Tap que vai ligar
+                guardar_camadas({**copia, "incerto": True, **({"tempo_toque": alvo_toque} if alvo_toque else {})})
+            for c in paginas:  # ordem do software: página 0, 1, 2 (3)
+                t.gravar_teclas(tabelas[c], c)
+            if alvo_toque is not None:
+                if t.ler_bloco()[IDX_TOQUE] != alvo_toque:
+                    t.alterar(toque=alvo_toque)
+            if novas is not None:
+                copia_no_pc(guardar_camadas, {**novas, **({"tempo_toque": alvo_toque} if alvo_toque else {})})
+            copia_no_pc(guardar_teclas_trocadas, trocas)
             copia_no_pc(guardar_macros, macros)
-        return self._carteiro.executar("teclado", gravar, limite=90)
+        return self._carteiro.executar("teclado", gravar, limite=150 if len(paginas) > 1 else 90)
 
     def teclado_sono(self, minutos):
         return self._carteiro.executar("teclado", lambda t: t.alterar(sono_min=float(minutos)), limite=60)
 
     def teclado_debounce(self, estagio):
         return self._carteiro.executar("teclado", lambda t: t.alterar(debounce=int(estagio)), limite=60)
+
+    def teclado_modo(self, mac):
+        """Modo do teclado: Mac (= Fn+Q) ou Windows (= Fn+W). Trocas de tecla e macros só valem no Windows."""
+        return self._carteiro.executar("teclado", lambda t: t.alterar(modo_mac=bool(mac)), limite=60)
+
+    def teclado_trava_win(self, travada):
+        """Trava a tecla Win (= Fn+Win). Só vale no modo Windows."""
+        return self._carteiro.executar("teclado", lambda t: t.alterar(trava_win=bool(travada)), limite=60)
 
     def mouse_botao(self, indice, funcao):
         """funcao = {"tipo": "clique"|"tecla"|"midia"|"atalho"|"dpi"|"desativar"|"disparo"|"padrao", "valor": ...}

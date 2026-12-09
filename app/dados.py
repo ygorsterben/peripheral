@@ -63,6 +63,28 @@ def guardar_cores_por_tecla(cores):
     gravar_atomico(ARQUIVO_POR_TECLA, json.dumps(cores, ensure_ascii=False, indent=1))
 
 
+# Mapa de digitação: quantas vezes cada tecla foi apertada (nunca a ordem nem o texto).
+# {"sempre": {tecla: n}, "dia": "AAAA-MM-DD", "hoje": {tecla: n}}
+ARQUIVO_CONTAGEM = PASTA_DADOS / "teclado_contagem.json"
+
+
+def contagem_teclas():
+    """{} se ainda não existe ou está estragado; None se existe mas não abriu agora (não sobrescrever)."""
+    try:
+        dados = json.loads(ARQUIVO_CONTAGEM.read_text(encoding="utf-8"))
+        return dados if isinstance(dados, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except ValueError:
+        return {}
+    except OSError:
+        return None
+
+
+def guardar_contagem(dados):
+    gravar_atomico(ARQUIVO_CONTAGEM, json.dumps(dados, ensure_ascii=False))
+
+
 # Teclas trocadas: o teclado não devolve a tabela, então o app guarda {tecla: função} (vazio = tudo padrão).
 ARQUIVO_TECLAS = PASTA_DADOS / "teclado_teclas.json"
 
@@ -77,6 +99,31 @@ def teclas_trocadas():
 
 def guardar_teclas_trocadas(trocas):
     gravar_atomico(ARQUIVO_TECLAS, json.dumps(trocas, ensure_ascii=False, indent=1))
+
+
+# Trocas das outras camadas (o teclado não devolve a tabela): {"fn": {...}, "fn2": {...}, "toque": {...},
+# "tempo_toque": N}. A camada normal continua em ARQUIVO_TECLAS (formato antigo).
+ARQUIVO_CAMADAS = PASTA_DADOS / "teclado_camadas.json"
+
+
+def camadas_trocadas():
+    vazio = {"fn": {}, "fn2": {}, "toque": {}}
+    try:
+        dados = json.loads(ARQUIVO_CAMADAS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return vazio
+    if not isinstance(dados, dict):
+        return vazio
+    saida = {c: dados[c] if isinstance(dados.get(c), dict) else {} for c in vazio}
+    if isinstance(dados.get("tempo_toque"), int):
+        saida["tempo_toque"] = dados["tempo_toque"]
+    if dados.get("incerto"):  # uma gravação começou e não terminou: o teclado pode estar diferente da cópia
+        saida["incerto"] = True
+    return saida
+
+
+def guardar_camadas(camadas):
+    gravar_atomico(ARQUIVO_CAMADAS, json.dumps(camadas, ensure_ascii=False, indent=1))
 
 
 # Macros do teclado: o aparelho não devolve, então o app guarda a lista [{"nome", "eventos": [[solta, ms, tecla], ...]}].

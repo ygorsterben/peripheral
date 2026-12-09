@@ -4,8 +4,30 @@
 "use strict";
 
 const TRAVADAS = ["fn", "roda"];
-let trocasSalvas = {};   // o que está gravado (cópia do app)
-let trocas = {};         // em edição
+// Camadas = páginas da tabela: normal, com Fn, FN2 (ligada pela tecla do tipo "fn2") e toque rápido (Tap).
+const CAMADAS = ["normal", "fn", "fn2", "toque"];
+const vazias = () => ({ normal: {}, fn: {}, fn2: {}, toque: {} });
+let todasSalvas = vazias(); // o que está gravado (cópia do app)
+let todas = vazias();       // em edição
+let camada = "normal";
+let trocas = todas.normal;  // a camada que está na tela
+let tempoToque = 40, tempoSalvo = 40;  // tempo da Tap (1..127; unidade não confirmada)
+// O que a Fn faz de fábrica (perifericos/dados/teclado_teclas_fn_padrao.bin; docs/protocolo_teclado.md)
+const LUZ = "Controle da luz", DO_TECLADO = "Função do próprio teclado (canal, modo ou ajuste)";
+const FN_FABRICA = { f1: "Página inicial do navegador", f2: "E-mail", f3: "Alt + Tab", f4: "Win + E (Explorador)",
+  f5: LUZ, f6: LUZ, f7: "Faixa anterior", f8: "Tocar / pausar", f9: "Próxima faixa", f10: "Mudo", f11: "Volume −",
+  f12: "Volume +", del: "Insert", home: "End", scroll: "Print Screen", calc: "Pause", win: "Trava da tecla Win",
+  q: "Modo Mac", w: "Modo Windows", esc: DO_TECLADO, "`": DO_TECLADO, 1: DO_TECLADO, 2: DO_TECLADO, 3: DO_TECLADO,
+  e: DO_TECLADO, r: DO_TECLADO, g: DO_TECLADO, b: DO_TECLADO, tab: LUZ, up: LUZ, down: LUZ, left: LUZ, right: LUZ,
+  ralt: LUZ, ".": LUZ, "/": LUZ, "\\": LUZ, rshift: LUZ };
+const AJUDA_CAMADA = {
+  normal: "O que cada tecla faz sozinha.",
+  fn: "O que a tecla faz com a Fn segurada. As teclas com ponto já têm um atalho de fábrica.",
+  fn2: "O que a tecla faz segurando a tecla que liga a FN2.",
+  toque: "O que a tecla faz num toque rápido. Segurando, ela faz a função normal." };
+const teclasFn2 = () => Object.keys(todas.normal).filter((n) => todas.normal[n].tipo === "fn2");
+const mudou = () => !iguais(todas, todasSalvas) || !iguais(macros, macrosSalvas)
+  || (Object.keys(todas.toque).length > 0 && tempoToque !== tempoSalvo);
 let teclaSel = null;
 let tipoSel = "padrao";
 let ouvindoTecla = false;
@@ -26,6 +48,7 @@ function descreverTroca(f) {
   if (f.tipo === "tecla") return nomeTecla(f.valor, f.modificadores || 0);
   if (f.tipo === "midia" || f.tipo === "atalho") return (NOMES[f.tipo] || {})[f.valor] || f.valor;
   if (f.tipo === "desativar") return "Desativada";
+  if (f.tipo === "fn2") return "Liga a FN2";
   if (f.tipo === "macro") {
     const extra = f.modo === "segurar" ? " (enquanto segurar)" : f.modo === "ate_outra" ? " (até outra tecla)"
       : (f.vezes || 1) > 1 ? ` ×${f.vezes}` : "";
@@ -81,17 +104,37 @@ function redesenharTeclas() {
   todos("#teclado-teclas .tecla").forEach((el) => {
     const n = el.dataset.nome;
     el.classList.toggle("trocada", !!trocas[n]);
+    el.classList.toggle("fabrica", camada === "fn" && !!FN_FABRICA[n] && !trocas[n]);
     el.classList.toggle("selecionada", n === teclaSel);
-    el.disabled = TRAVADAS.includes(n);
-    el.title = trocas[n] ? `${nomeVisivel(n)}: ${descreverTroca(trocas[n])}` : "";
+    el.disabled = travada(n);
+    el.title = trocas[n] ? `${nomeVisivel(n)}: ${descreverTroca(trocas[n])}`
+      : camada === "fn" && FN_FABRICA[n] ? `Fn + ${nomeVisivel(n)}: ${FN_FABRICA[n]}` : "";
   });
   const f = teclaSel ? trocas[teclaSel] : null;
-  $("k-titulo").textContent = teclaSel ? `Tecla ${nomeVisivel(teclaSel)}` : "Escolha uma tecla no desenho";
-  $("k-agora").textContent = teclaSel ? `Agora: ${descreverTroca(f)}` : "As trocas valem no modo Windows do teclado (Fn + W). A Fn é travada.";
+  const prefixo = camada === "fn" ? "Fn + " : camada === "fn2" ? "FN2 + " : camada === "toque" ? "Toque em " : "Tecla ";
+  $("k-titulo").textContent = teclaSel ? `${prefixo}${nomeVisivel(teclaSel)}` : "Escolha uma tecla no desenho";
+  $("k-agora").textContent = teclaSel ? `Agora: ${f ? descreverTroca(f) : padraoDa(teclaSel)}`
+    : "As trocas valem no modo Windows do teclado (Fn + W). A Fn é travada.";
+  const aviso = $("k-aviso-camada");
+  const perde = camada === "fn" && teclaSel && f && FN_FABRICA[teclaSel];
+  aviso.hidden = !perde;
+  if (perde) aviso.textContent = `Fn + ${nomeVisivel(teclaSel)} deixa de fazer: ${FN_FABRICA[teclaSel]}. "Padrão" devolve o atalho.`;
   todos("#k-tipos [data-tipo]").forEach((b) => {
     b.setAttribute("aria-checked", String(b.dataset.tipo === tipoSel));
     b.disabled = !teclaSel;
+    // FN2 só se liga por uma tecla da camada normal; desativar nas camadas vazias = o mesmo que "nada"
+    b.hidden = (b.dataset.tipo === "fn2" && camada !== "normal") || (b.dataset.tipo === "desativar" && (camada === "fn2" || camada === "toque"));
+    if (b.dataset.tipo === "padrao") b.textContent = camada === "fn2" || camada === "toque" ? "Nada" : "Padrão";
   });
+  todos("#k-camadas [data-camada]").forEach((b) => {
+    const c = b.dataset.camada, n = Object.keys(todas[c]).length;
+    b.setAttribute("aria-checked", String(c === camada));
+    b.textContent = { normal: "Normal", fn: "Com Fn", fn2: "FN2", toque: "Toque rápido" }[c] + (n ? ` (${n})` : "");
+  });
+  $("k-camada-ajuda").textContent = AJUDA_CAMADA[camada] + (camada === "fn2" && !teclasFn2().length
+    ? " Nenhuma tecla liga a FN2 ainda: escolha uma na camada Normal, tipo \"Liga a FN2\"." : "");
+  $("k-toque").hidden = camada !== "toque";
+  $("k-tempo").value = String(tempoToque);
   $("k-tecla").hidden = tipoSel !== "tecla" || !teclaSel;
   $("k-midia").hidden = tipoSel !== "midia" || !teclaSel;
   $("k-macro").hidden = tipoSel !== "macro" || !teclaSel;
@@ -124,13 +167,21 @@ function redesenharTeclas() {
     li.append(x);
     return li;
   }));
-  $("k-gravar").disabled = gravandoK || !!editando || (iguais(trocas, trocasSalvas) && iguais(macros, macrosSalvas));
+  $("k-gravar").disabled = gravandoK || !!editando || !mudou();
+}
+
+// travadas: Fn e roda sempre; a tecla que liga a FN2 também nas camadas Fn e FN2 (ela continua sendo FN2 lá)
+function travada(n) { return TRAVADAS.includes(n) || ((camada === "fn" || camada === "fn2") && teclasFn2().includes(n)); }
+function padraoDa(n) {
+  if (camada === "fn") return FN_FABRICA[n] ? `padrão (${FN_FABRICA[n]})` : "Padrão";
+  return camada === "normal" ? "Padrão" : "nada (vale a função normal)";
 }
 
 function selecionarTecla(n) {
   teclaSel = n;
   const f = trocas[n];
   tipoSel = !f ? "padrao" : f.tipo === "atalho" ? "midia" : f.tipo;
+  if (travada(n)) { teclaSel = null; tipoSel = "padrao"; }
   ouvindoTecla = false;
   editando = null; ouvindoSeq = false;
   $("k-erro").textContent = "";
@@ -138,8 +189,12 @@ function selecionarTecla(n) {
 }
 
 function abrirTeclas() {
-  trocasSalvas = JSON.parse(JSON.stringify((teclado && teclado.teclas) || {}));
-  trocas = JSON.parse(JSON.stringify(trocasSalvas));
+  const cam = (teclado && teclado.camadas) || {};
+  todasSalvas = { normal: (teclado && teclado.teclas) || {}, fn: cam.fn || {}, fn2: cam.fn2 || {}, toque: cam.toque || {} };
+  todasSalvas = JSON.parse(JSON.stringify(todasSalvas));
+  todas = JSON.parse(JSON.stringify(todasSalvas));
+  trocas = todas[camada];
+  tempoSalvo = tempoToque = Math.min(127, (teclado && teclado.toque) || cam.tempo_toque || 40);  // 0 = Tap desligada
   macrosSalvas = JSON.parse(JSON.stringify((teclado && teclado.macros) || []));
   macros = JSON.parse(JSON.stringify(macrosSalvas));
   editando = null; ouvindoSeq = false;
@@ -157,6 +212,10 @@ todos("#k-tipos [data-tipo]").forEach((b) => b.addEventListener("click", () => {
   editando = null; ouvindoSeq = false; ouvindoTecla = false;
   if (tipoSel === "padrao") delete trocas[teclaSel];
   if (tipoSel === "desativar") trocas[teclaSel] = { tipo: "desativar" };
+  if (tipoSel === "fn2") {  // nas camadas Fn e FN2 ela continua sendo FN2: trocas antigas dela lá não valem mais
+    trocas[teclaSel] = { tipo: "fn2" };
+    delete todas.fn[teclaSel]; delete todas.fn2[teclaSel];
+  }
   if (tipoSel === "midia") { const [g, v] = $("k-lista-midia").value.split(":"); trocas[teclaSel] = { tipo: g, valor: v }; }
   if (tipoSel === "tecla" && !(trocas[teclaSel] && trocas[teclaSel].tipo === "tecla")) delete trocas[teclaSel];
   if (tipoSel === "macro") {
@@ -187,9 +246,11 @@ $("m-editar").addEventListener("click", () => abrirEditor(Number($("k-lista-macr
 $("m-excluir").addEventListener("click", () => {
   const i = Number($("k-lista-macro").value);
   macros.splice(i, 1);
-  for (const [n, f] of Object.entries(trocas)) {  // as teclas que apontavam para ela voltam ao padrão; as seguintes descem uma posição
-    if (f.tipo !== "macro") continue;
-    if (f.valor === i) delete trocas[n]; else if (f.valor > i) f.valor -= 1;
+  for (const c of CAMADAS) {  // as teclas que apontavam para ela voltam ao padrão; as seguintes descem uma posição
+    for (const [n, f] of Object.entries(todas[c])) {
+      if (f.tipo !== "macro") continue;
+      if (f.valor === i) delete todas[c][n]; else if (f.valor > i) f.valor -= 1;
+    }
   }
   if (!trocas[teclaSel]) tipoSel = "padrao";
   redesenharTeclas();
@@ -265,7 +326,16 @@ document.addEventListener("keydown", (ev) => {
   $("k-erro").textContent = "";
   redesenharTeclas();
 }, true);
-$("k-tudo-padrao").addEventListener("click", () => { trocas = {}; macros = []; editando = null; tipoSel = "padrao"; redesenharTeclas(); });
+$("k-tudo-padrao").addEventListener("click", () => {  // todas as camadas e as macros
+  todas = vazias(); trocas = todas[camada]; macros = []; editando = null; tipoSel = "padrao"; redesenharTeclas();
+});
+todos("#k-camadas [data-camada]").forEach((b) => b.addEventListener("click", () => {
+  camada = b.dataset.camada;
+  trocas = todas[camada];
+  editando = null; ouvindoSeq = false; ouvindoTecla = false;
+  if (teclaSel) selecionarTecla(teclaSel); else redesenharTeclas();
+}));
+$("k-tempo").addEventListener("input", () => { tempoToque = Number($("k-tempo").value); redesenharTeclas(); });
 $("k-gravar").addEventListener("click", async () => {
   if (gravandoK) return;
   gravandoK = true;
@@ -273,15 +343,20 @@ $("k-gravar").addEventListener("click", async () => {
   chipT("Gravando no teclado…", "trabalhando");
   redesenharTeclas();
   // cópia do que foi enviado: edições feitas durante a gravação não podem virar "salvas"
-  const enviadoT = JSON.parse(JSON.stringify(trocas));
+  const enviadoT = JSON.parse(JSON.stringify(todas));
   const enviadoM = JSON.parse(JSON.stringify(macros));
+  const enviadoTempo = tempoToque;
   let r;
-  try { r = await window.pywebview.api.teclado_teclas(enviadoT, enviadoM); } catch (e) { r = { ok: false, erro: String(e) }; }
+  try {
+    r = await window.pywebview.api.teclado_teclas(enviadoT.normal, enviadoM,
+      { fn: enviadoT.fn, fn2: enviadoT.fn2, toque: enviadoT.toque }, enviadoTempo);
+  } catch (e) { r = { ok: false, erro: String(e) }; }
   gravandoK = false;
   if (r && r.ok) {
     chipT("Gravado no teclado", "ok");
-    trocasSalvas = enviadoT;
+    todasSalvas = enviadoT;
     macrosSalvas = enviadoM;
+    tempoSalvo = enviadoTempo;
     await atualizarTela();
   } else {
     chipT("Não gravou", "falha");
@@ -292,5 +367,5 @@ $("k-gravar").addEventListener("click", async () => {
 todos("#t-abas [data-aba]").forEach((b) => b.addEventListener("click", () => {
   $("teclado").dataset.aba = b.dataset.aba;
   // só recarrega do estado salvo se não há edições pendentes (senão voltar à aba as descartava)
-  if (b.dataset.aba === "teclas" && iguais(trocas, trocasSalvas) && iguais(macros, macrosSalvas)) abrirTeclas();
+  if (b.dataset.aba === "teclas" && !mudou()) abrirTeclas();
 }));
