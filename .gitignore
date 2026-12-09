@@ -10,3 +10,11 @@ dist/
 
 # ferramentas do editor
 .impeccable/
+
+# esboços: arquivos temporários do gerador de imagens
+design/repaginacao/**/_render*.html
+design/repaginacao/_perfil_edge/
+design/icones/**/_perfil/
+design/**/_perfil*/
+.token-savior-cache.json
+.claude/worktrees/

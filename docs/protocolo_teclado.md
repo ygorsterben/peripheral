@@ -31,6 +31,15 @@ Pesquisa de 2026-10-31. **Nada disto foi testado ainda no teclado do usuário** 
   Cor única: `R G B`; por tecla: `R G B N códigos...`.
 - Exemplo (tudo vermelho): `13 88 01 00 23 ff 00 00 ... be`.
 
+## Cabo — pausas entre comandos (OBRIGATÓRIO; 2026-12-09)
+- Comandos colados derrubam o teclado do USB: enquanto grava na flash ele para de responder, o Windows o desconecta
+  e reconecta (som de desconectar, `HidD_SetFeature` 0x48F "dispositivo não está conectado", ~0,8 s fora).
+  Aconteceu ao trocar Por tecla → Cor fixa pelo app (ler 0x84 → gravar 0x04 → cores 0x0a → reler, sem pausa).
+- Tempos do software oficial (`teclado_efeito.pcap`, `teclado_cor.pcap`, `teclado_selfdefine.pcap`): SET 0x84 →
+  GET ~34 ms; GET → SET 0x04 ~95 ms; 0x04 → 0x0a/0x06 ~165 ms; depois do 0x0a ele não relê na hora.
+- `TecladoCabo` espera 35 ms / 100 ms / 200 ms (bloco) / 400 ms (512 bytes); o quadro ao vivo 0x08 não espera.
+  Testado pelo usuário: trocas de efeito sem queda.
+
 ## Captura: abrir o software pelo cabo (`capturas/teclado_abrir.pcap`, USBPcap2 endereço 6, 2026-10-31)
 - Só **feature reports pela if 1** (SET_REPORT `wValue 0x0306` = feature, report ID 6; GET_REPORT igual), 3 vezes:
   envia `06 82 01 00 01 00 06 00...` (520 bytes) → lê de volta 14 bytes:
@@ -83,7 +92,7 @@ idx: 0  1  2  3  4  5  6  7  8  9  10 11 12 ...
 - Sem checksum aparente.
 
 ## Efeitos novos — o que é possível (análise 2026-10-31)
-- **Efeitos do firmware são fixos** (18 + Self-define + OFF). Flags do `KB.ini` `LedOptN = hw, nome, velocidade, brilho,
+- **Efeitos do firmware são fixos** (18 + Self-define + OFF). **No F99 Pro, 9 (Shadow_disappear), 14 (Retinue scanning) e 18 (Rotating storm) não funcionam**: o software oficial não os lista e, gravados, o teclado apaga (testado em 2026-12-09). Flags do `KB.ini` `LedOptN = hw, nome, velocidade, brilho,
   direção, aleatório, cor`: sem cor/aleatório = hw 3 (Rainbow), 15 (Windmill), 16 (Waterfall), 17 (Blossoming);
   sem velocidade = hw 1 (Fixed on). Criar efeito novo *no firmware* exigiria alterar o firmware → **não fazer**.
 - **Desenho fixo por tecla** (Self-define, cmd 0x06, já capturado): qualquer combinação estática, gravada no teclado,

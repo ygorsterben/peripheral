@@ -15,122 +15,281 @@ window.addEventListener("unhandledrejection", (e) => __reg(`PROMESSA ${e.reason}
 </script>
 </head>
 <body>
+<div class="janela" id="janela">
 
-<!-- ===================== INÍCIO ===================== -->
-<section id="inicio" class="tela ativa" aria-label="Início">
-<header class="topo">
-<div><h1>Periféricos</h1><span class="sub">Escolha um aparelho para configurar. Os aparelhos são detectados sozinhos.</span></div>
-<div style="display: flex; align-items: center; gap: 14px">
-<span class="pequeno" id="versao"></span>
+<!-- ===================== trilho de aparelhos ===================== -->
+<nav class="trilho" aria-label="Aparelhos">
+<svg class="marca" viewBox="0 0 256 256" role="img" aria-label="Gerenciador de Periféricos"><rect width="256" height="256" rx="56" fill="#262D32"/><g transform="translate(128 128) scale(0.84) translate(-128 -128)"><path fill="#EEF0ED" fill-rule="evenodd" transform="translate(3 -4)" d="M40,32 H136 A72,72 0 0 1 136,176 H88 V224 H40 Z M112,80 H136 A24,24 0 0 1 136,128 H112 A24,24 0 0 1 112,80 Z"/><circle cx="99" cy="152" r="14" fill="#F2B705"/></g></svg>
+<button class="vaga" data-ir="inicio" aria-label="Início: todos os aparelhos"><svg viewBox="0 0 34 34" aria-hidden="true"><rect x="3" y="7" width="28" height="20" rx="4" fill="none" stroke="#C9D0D3" stroke-width="2"/><rect x="7" y="11" width="9" height="12" rx="2.5" fill="#C9D0D3"/><rect x="18" y="11" width="9" height="5" rx="1.5" fill="#C9D0D3"/><rect x="18" y="18" width="9" height="5" rx="1.5" fill="none" stroke="#C9D0D3" stroke-dasharray="2 2"/></svg></button>
+<span class="vaga-rotulo" aria-hidden="true">Início</span>
+<button class="vaga" data-ir="mouse" aria-label="Mouse BK-R6X"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 3c-6 0-9 4-9 10v8c0 6 4 10 9 10s9-4 9-10v-8c0-6-3-10-9-10z" fill="#C9D0D3"/><path d="M17 3v10" stroke="#1E2428" stroke-width="1.6"/><rect x="15.6" y="7" width="2.8" height="5" rx="1.4" fill="#1E2428"/></svg><span class="ponto x-m-ponto"></span></button>
+<span class="vaga-rotulo" aria-hidden="true">Mouse</span>
+<button class="vaga" data-ir="teclado" aria-label="Teclado F99 Pro"><svg viewBox="0 0 34 34" aria-hidden="true"><rect x="2" y="10" width="30" height="15" rx="3" fill="#C9D0D3"/><g fill="#1E2428"><rect x="5" y="13" width="3" height="2.6" rx=".6"/><rect x="9.5" y="13" width="3" height="2.6" rx=".6"/><rect x="14" y="13" width="3" height="2.6" rx=".6"/><rect x="18.5" y="13" width="3" height="2.6" rx=".6"/><rect x="23" y="13" width="3" height="2.6" rx=".6"/><rect x="5" y="17" width="3" height="2.6" rx=".6"/><rect x="9.5" y="17" width="16.5" height="2.6" rx=".6"/><rect x="9" y="21" width="16" height="2" rx=".6"/></g></svg><span class="ponto x-t-ponto"></span></button>
+<span class="vaga-rotulo" aria-hidden="true">Teclado</span>
+<span class="vaga livre" title="Vaga livre: outros aparelhos entram aqui quando o app aprender a falar com eles" aria-hidden="true">+</span>
+<button class="vaga preferencias" id="abrir-prefs" aria-label="Preferências"><svg viewBox="0 0 34 34" aria-hidden="true"><g fill="#C9D0D3"><circle cx="17" cy="17" r="9"/><rect x="14.5" y="4" width="5" height="26" rx="1.2"/><rect x="14.5" y="4" width="5" height="26" rx="1.2" transform="rotate(45 17 17)"/><rect x="14.5" y="4" width="5" height="26" rx="1.2" transform="rotate(90 17 17)"/><rect x="14.5" y="4" width="5" height="26" rx="1.2" transform="rotate(135 17 17)"/></g><circle cx="17" cy="17" r="4" fill="#1E2428"/></svg></button>
+</nav>
+
+<div class="principal">
+<header class="barra">
+<label for="busca">O que você quer fazer?</label>
+<div class="busca-campo">
+<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5" fill="none" stroke="#5B656B" stroke-width="2"/><path d="M11.6 11.6L16 16" stroke="#5B656B" stroke-width="2" stroke-linecap="round"/></svg>
+<input id="busca" type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" placeholder="Ex.: mouse mais rápido, cor do teclado" aria-controls="resultados">
 </div>
 </header>
-<div class="cartoes">
-<button class="cartao" data-ir="teclado" aria-label="Abrir as configurações do teclado">
-<div class="palco"><div id="mini-teclado" aria-hidden="true"></div></div>
-<div class="dados">
-<div class="linha-nome">
-<span class="nome"><span class="pequeno">Teclado</span><b>F99 Pro</b></span>
-<span class="status"><span class="ponto" id="t-ponto"></span><span id="t-conexao">procurando…</span></span>
-</div>
-<div class="bateria"><span class="rotulo"><span class="sub">Bateria</span><b id="t-bat">—</b></span><span class="trilho"><span id="t-bat-barra" style="width: 0%"></span></span></div>
-<div class="aviso" id="t-aviso"></div>
-<span class="rodape-cartao"><span class="resumo" id="t-resumo">—</span><span class="ir">Configurar →</span></span>
-</div>
-</button>
 
-<button class="cartao" data-ir="mouse" aria-label="Abrir as configurações do mouse">
 <div class="palco">
-<svg viewBox="0 0 140 235" width="168" height="282" aria-hidden="true">
-<defs>
-<radialGradient id="corpo" cx="0.42" cy="0.62" r="0.7"><stop offset="0" style="stop-color: var(--mouse-claro)"/><stop offset="0.55" style="stop-color: var(--mouse-meio)"/><stop offset="1" style="stop-color: var(--mouse-escuro)"/></radialGradient>
-<clipPath id="casca"><path d="M69.0 0.5 L22.5 10.0 L19.5 12.5 L17.5 15.0 L16.0 17.5 L14.5 20.0 L13.5 22.5 L12.5 25.0 L11.0 32.0 L10.5 34.5 L10.5 37.0 L10.0 39.5 L10.5 42.0 L10.5 44.5 L10.5 51.5 L11.0 54.0 L11.0 56.5 L11.5 59.0 L11.0 61.5 L11.0 64.0 L11.0 66.5 L11.0 69.0 L11.0 71.5 L11.5 74.0 L11.5 76.5 L11.5 79.0 L11.5 81.5 L11.5 84.0 L11.5 86.5 L11.5 92.0 L13.5 96.0 L13.5 98.5 L12.0 101.0 L12.0 103.5 L12.0 106.0 L12.5 110.0 L13.0 118.5 L13.0 121.0 L12.5 123.5 L12.5 126.0 L12.5 128.5 L12.0 131.0 L12.0 133.5 L11.5 136.0 L11.0 138.5 L11.0 141.0 L10.5 143.5 L10.0 146.0 L10.0 148.5 L9.5 151.0 L9.5 153.5 L9.0 156.0 L8.5 158.5 L8.5 161.0 L8.0 163.5 L8.0 166.0 L7.5 168.5 L7.5 171.0 L7.0 173.5 L7.0 176.0 L7.0 178.5 L7.5 181.0 L8.0 183.5 L8.0 186.0 L8.5 188.5 L9.0 191.0 L9.5 193.5 L10.5 196.0 L11.5 198.5 L12.5 201.0 L14.0 203.5 L15.5 206.0 L17.5 208.5 L18.5 210.0 L20.0 212.5 L22.0 214.5 L24.0 216.0 L26.0 218.0 L28.0 219.5 L30.0 221.0 L32.0 222.0 L34.0 223.5 L36.0 224.5 L38.0 225.5 L40.0 226.5 L42.0 227.5 L44.0 228.0 L46.0 229.0 L48.0 229.5 L50.0 230.0 L52.0 230.5 L54.0 231.0 L56.0 231.5 L58.0 231.5 L60.0 232.0 L62.0 232.5 L64.0 232.5 L66.0 233.0 L68.0 233.0 L70.0 232.5 L72.0 232.0 L74.0 231.5 L76.0 231.5 L78.0 231.0 L80.0 230.5 L82.0 230.0 L84.0 229.5 L86.0 228.5 L88.0 227.5 L90.0 227.0 L92.0 225.5 L94.0 224.5 L96.0 223.5 L98.0 222.0 L100.0 220.5 L102.0 219.0 L104.0 217.5 L106.0 215.5 L108.0 213.5 L110.0 211.5 L112.5 208.5 L114.5 206.0 L116.5 203.5 L118.0 201.0 L119.5 198.5 L121.0 196.0 L122.5 193.5 L123.5 191.0 L124.5 188.5 L125.5 186.0 L126.5 183.5 L127.5 181.0 L128.0 178.5 L129.0 176.0 L129.5 173.5 L130.0 171.0 L130.5 168.5 L131.0 166.0 L131.0 163.5 L131.5 161.0 L132.0 158.5 L132.0 156.0 L132.5 153.5 L132.5 151.0 L132.5 148.5 L133.0 146.0 L132.5 143.5 L132.5 141.0 L132.5 138.5 L132.0 136.0 L132.0 133.5 L131.5 131.0 L131.5 128.5 L131.5 126.0 L131.0 123.5 L131.0 121.0 L130.5 118.5 L129.5 110.0 L129.0 106.0 L128.5 103.5 L128.5 101.0 L128.0 98.5 L127.5 96.0 L127.5 92.0 L127.0 86.5 L127.0 84.0 L127.0 81.5 L127.0 79.0 L127.0 76.5 L127.0 74.0 L127.0 71.5 L127.0 69.0 L127.0 66.5 L127.0 64.0 L127.0 61.5 L127.0 59.0 L127.0 56.5 L127.0 54.0 L127.0 51.5 L127.0 44.5 L127.0 42.0 L126.5 39.5 L126.5 37.0 L126.0 34.5 L125.5 32.0 L123.5 25.0 L122.0 22.5 L120.5 20.0 L119.0 17.5 L116.5 15.0 L114.0 12.5 L110.0 10.0 Z"/></clipPath>
-</defs>
-<path d="M69.0 0.5 L22.5 10.0 L19.5 12.5 L17.5 15.0 L16.0 17.5 L14.5 20.0 L13.5 22.5 L12.5 25.0 L11.0 32.0 L10.5 34.5 L10.5 37.0 L10.0 39.5 L10.5 42.0 L10.5 44.5 L10.5 51.5 L11.0 54.0 L11.0 56.5 L11.5 59.0 L11.0 61.5 L11.0 64.0 L11.0 66.5 L11.0 69.0 L11.0 71.5 L11.5 74.0 L11.5 76.5 L11.5 79.0 L11.5 81.5 L11.5 84.0 L11.5 86.5 L11.5 92.0 L13.5 96.0 L13.5 98.5 L12.0 101.0 L12.0 103.5 L12.0 106.0 L12.5 110.0 L13.0 118.5 L13.0 121.0 L12.5 123.5 L12.5 126.0 L12.5 128.5 L12.0 131.0 L12.0 133.5 L11.5 136.0 L11.0 138.5 L11.0 141.0 L10.5 143.5 L10.0 146.0 L10.0 148.5 L9.5 151.0 L9.5 153.5 L9.0 156.0 L8.5 158.5 L8.5 161.0 L8.0 163.5 L8.0 166.0 L7.5 168.5 L7.5 171.0 L7.0 173.5 L7.0 176.0 L7.0 178.5 L7.5 181.0 L8.0 183.5 L8.0 186.0 L8.5 188.5 L9.0 191.0 L9.5 193.5 L10.5 196.0 L11.5 198.5 L12.5 201.0 L14.0 203.5 L15.5 206.0 L17.5 208.5 L18.5 210.0 L20.0 212.5 L22.0 214.5 L24.0 216.0 L26.0 218.0 L28.0 219.5 L30.0 221.0 L32.0 222.0 L34.0 223.5 L36.0 224.5 L38.0 225.5 L40.0 226.5 L42.0 227.5 L44.0 228.0 L46.0 229.0 L48.0 229.5 L50.0 230.0 L52.0 230.5 L54.0 231.0 L56.0 231.5 L58.0 231.5 L60.0 232.0 L62.0 232.5 L64.0 232.5 L66.0 233.0 L68.0 233.0 L70.0 232.5 L72.0 232.0 L74.0 231.5 L76.0 231.5 L78.0 231.0 L80.0 230.5 L82.0 230.0 L84.0 229.5 L86.0 228.5 L88.0 227.5 L90.0 227.0 L92.0 225.5 L94.0 224.5 L96.0 223.5 L98.0 222.0 L100.0 220.5 L102.0 219.0 L104.0 217.5 L106.0 215.5 L108.0 213.5 L110.0 211.5 L112.5 208.5 L114.5 206.0 L116.5 203.5 L118.0 201.0 L119.5 198.5 L121.0 196.0 L122.5 193.5 L123.5 191.0 L124.5 188.5 L125.5 186.0 L126.5 183.5 L127.5 181.0 L128.0 178.5 L129.0 176.0 L129.5 173.5 L130.0 171.0 L130.5 168.5 L131.0 166.0 L131.0 163.5 L131.5 161.0 L132.0 158.5 L132.0 156.0 L132.5 153.5 L132.5 151.0 L132.5 148.5 L133.0 146.0 L132.5 143.5 L132.5 141.0 L132.5 138.5 L132.0 136.0 L132.0 133.5 L131.5 131.0 L131.5 128.5 L131.5 126.0 L131.0 123.5 L131.0 121.0 L130.5 118.5 L129.5 110.0 L129.0 106.0 L128.5 103.5 L128.5 101.0 L128.0 98.5 L127.5 96.0 L127.5 92.0 L127.0 86.5 L127.0 84.0 L127.0 81.5 L127.0 79.0 L127.0 76.5 L127.0 74.0 L127.0 71.5 L127.0 69.0 L127.0 66.5 L127.0 64.0 L127.0 61.5 L127.0 59.0 L127.0 56.5 L127.0 54.0 L127.0 51.5 L127.0 44.5 L127.0 42.0 L126.5 39.5 L126.5 37.0 L126.0 34.5 L125.5 32.0 L123.5 25.0 L122.0 22.5 L120.5 20.0 L119.0 17.5 L116.5 15.0 L114.0 12.5 L110.0 10.0 Z" fill="url(#corpo)" stroke="#0B0C0E" stroke-width="0.8" stroke-linejoin="round"/>
-<g clip-path="url(#casca)" fill="none" stroke="#5A6067" stroke-width="0.9"><path d="M-2 98 Q38 106 68.5 106.5 Q100 106 142 98"/><path d="M69 -2 V106.5"/></g>
-<rect x="59" y="19" width="19" height="41" rx="8" fill="#15171A" stroke="#D9DBD8" stroke-width="1.8"/>
-<path d="M62 25 H75 M62 29 H75 M62 33 H75 M62 37 H75 M62 41 H75 M62 45 H75 M62 49 H75 M62 53 H75" stroke="#0E0F11" stroke-width="1.1"/>
-<rect x="11" y="63" width="4" height="31" rx="2" fill="#2A2D31" stroke="#5A6067" stroke-width="0.8"/>
-<rect x="11" y="101" width="4" height="34" rx="2" fill="#2A2D31" stroke="#5A6067" stroke-width="0.8"/>
-</svg>
+
+<!-- ===================== INÍCIO ===================== -->
+<section id="inicio" class="tela" aria-label="Início">
+<div class="cabeca-inicio"><h1 class="nome">Seus periféricos<small id="i-sub">Procurando os aparelhos…</small></h1></div>
+
+<div class="bloco-inicio">
+<div class="entre"><h2 class="titulo-bloco">Cenas</h2><span class="pequeno">Um clique aplica o mouse e o teclado de uma vez</span>
+<span class="estado" id="i-chip" role="status" style="margin-left: auto"></span><button type="button" class="link" id="i-desfazer" hidden>Desfazer</button></div>
+<div class="cenas" id="cenas"></div>
 </div>
-<div class="dados">
-<div class="linha-nome">
-<span class="nome"><span class="pequeno">Mouse</span><b>BK-R6X</b></span>
-<span class="status"><span class="ponto" id="m-ponto"></span><span id="m-conexao">procurando…</span></span>
+
+<div class="bloco-inicio">
+<h2 class="titulo-bloco" style="margin-bottom: 10px">Ajustes principais</h2>
+<div class="modulos">
+<div class="modulo modulo-mouse">
+<div><span class="nome-peq">Mouse</span><div class="pequeno">BK-R6X</div>
+<div class="chips" style="margin-top: 6px"><span class="chip-info"><span class="ponto x-m-ponto"></span><span class="x-m-con">procurando…</span></span><span class="chip-info x-m-bat"></span></div></div>
+<div class="meio">
+<svg class="mouse-mini" viewBox="0 0 140 235" width="90" height="151" aria-hidden="true" data-desenho-mouse></svg>
+<div>
+<div class="dpi-mini" id="i-dpi">—</div>
+<div class="pequeno" id="i-dpi-txt"></div>
+<div class="escada-mini" id="i-escada" role="group" aria-label="Nível de sensibilidade"></div>
 </div>
-<div class="bateria"><span class="rotulo"><span class="sub">Bateria</span><b id="m-bat">—</b></span><span class="trilho"><span id="m-bat-barra" style="width: 0%"></span></span></div>
-<div class="aviso" id="m-aviso"></div>
-<span class="rodape-cartao"><span class="resumo" id="m-resumo">—</span><span class="ir">Configurar →</span></span>
 </div>
-</button>
+<div class="rodape-modulo"><span class="pequeno" id="i-polling"></span><button class="link" data-ir="mouse">Abrir mouse</button></div>
+</div>
+
+<div class="modulo modulo-teclado">
+<div><span class="nome-peq">Teclado</span><div class="pequeno">F99 Pro</div>
+<div class="chips" style="margin-top: 6px"><span class="chip-info"><span class="ponto x-t-ponto"></span><span class="x-t-con">procurando…</span></span><span class="chip-info x-t-bat"></span></div></div>
+<div class="palco-mini"><div id="mini-teclado" aria-hidden="true"></div></div>
+<div class="rodape-modulo"><div class="lista-efeitos" id="i-efeitos" role="group" aria-label="Efeito de luz"></div><button class="link" data-ir="teclado">Abrir teclado</button></div>
+</div>
+</div>
+<div class="vaga-faixa"><span class="mais" aria-hidden="true">+</span>Vaga livre. Fone, controle e outros aparelhos entram aqui quando o app aprender a falar com eles.</div>
+</div>
+</section>
+
+<!-- ===================== BUSCA ===================== -->
+<section id="busca-tela" class="tela" aria-label="Resultados da busca">
+<div style="padding: 26px 34px">
+<h1 class="cabeca-busca" id="busca-titulo" aria-live="polite"></h1>
+<div class="resultados" id="resultados" role="listbox" aria-label="O que dá para fazer"></div>
+<p class="busca-vazia" id="busca-vazia" hidden>Nada com essas palavras. Tente o nome do aparelho ou do ajuste: "DPI", "luz", "macro", "botão".</p>
 </div>
 </section>
 
 <!-- ===================== MOUSE ===================== -->
-<section id="mouse" class="tela aparelho" aria-label="Mouse">
-<nav class="lateral">
-<a class="voltar" href="#inicio">← Periféricos</a>
-<a class="item-lateral atual" href="#mouse"><span class="l1">Mouse <span class="x-m-bat">—</span></span><span class="pequeno x-m-con">—</span></a>
-<a class="item-lateral" href="#teclado"><span class="l1">Teclado <span class="x-t-bat">—</span></span><span class="pequeno x-t-con">—</span></a>
-<span class="espaco"></span><span class="pequeno" style="padding: 0 12px">Fica na bandeja ao fechar</span>
-</nav>
-<main>
-<header class="topo">
-<div><h1>BK-R6X</h1><span class="sub" id="m-sub">—</span></div>
-<span class="chip" id="m-chip" role="status"></span>
-</header>
-<div class="faixa" id="m-mexa" hidden><span class="pulso"></span>Mexa o mouse: parado, ele não responde pelo receptor. A gravação continua sozinha.</div>
-<div class="aviso" id="m-aviso2"></div>
-
-<section class="secao">
-<div class="cabeca">
-<span><h2>Níveis de DPI</h2><span class="pequeno">Clique numa barra para usar o nível agora. A bolinha é a cor do LED.</span></span>
-<button class="botao" id="m-editar-dpi">Editar valores e cores</button>
+<section id="mouse" class="tela cheia" aria-label="Mouse">
+<div class="espuma">
+<div class="cabeca-aparelho">
+<h1 class="nome">BK-R6X<small>Mouse sem fio</small></h1>
+<div class="chips"><span class="chip-info"><span class="ponto x-m-ponto"></span><span class="x-m-con">procurando…</span></span><span class="chip-info x-m-bat"></span><span class="chip-info" id="m-sono-txt"></span></div>
+<p class="ajuda-desenho">Clique num botão do desenho para trocar o que ele faz.</p>
+<div class="aviso" id="m-aviso2" role="alert"></div>
 </div>
-<div class="escada" id="escada"></div>
-</section>
 
-<div class="duas">
-<section class="secao">
-<h2>Taxa de resposta</h2>
+<div class="balao" aria-live="polite">
+<h2 id="b-titulo">—</h2>
+<div class="pequeno" id="b-sub">O que ele faz</div>
+<div id="b-opcoes"></div>
+<div class="resumo"><b id="b-agora">—</b><span id="b-nota"></span></div>
+</div>
+<div class="linha-guia" id="m-guia"></div>
+
+<div class="desenho-mouse" id="mapa-botoes">
+<svg viewBox="0 0 140 235" role="img" aria-label="Mouse visto de cima" data-desenho-mouse data-grande></svg>
+<div id="m-marcas"></div>
+</div>
+<div class="faixa-mexa" id="m-mexa" hidden><span class="pulso"></span>Mexa o mouse: parado, ele não responde pelo receptor. A gravação continua sozinha.</div>
+</div>
+
+<div class="ficha">
+<div>
+<div class="entre"><h2>Sensibilidade</h2><button class="botao" id="m-editar-dpi">Editar níveis</button></div>
+<div class="dpi-grande"><strong id="m-dpi">—</strong><span id="m-dpi-txt"></span></div>
+<div class="escada" id="escada" role="group" aria-label="Níveis de sensibilidade"></div>
+<p class="ajuda">O botão embaixo do mouse passa pelos níveis. A faixa colorida é a cor do LED em cada nível. Clique num nível para usar agora.</p>
+</div>
+<div>
+<h2 style="margin-bottom: 10px">Taxa de resposta</h2>
 <div class="segmentos" id="m-polling" role="radiogroup" aria-label="Taxa de resposta"></div>
-<label class="campo"><span class="rotulo-campo">Desligar sem uso depois de</span>
+<p class="ajuda">Quantas vezes por segundo o mouse fala com o PC. 1000 Hz é o mais rápido; menos gasta menos bateria.</p>
+</div>
+<div>
+<label for="m-sono"><h2 style="margin-bottom: 10px">Desligar depois de</h2></label>
 <select id="m-sono"></select>
-<span class="pequeno">Só no receptor e no Bluetooth. Mexa o mouse para acordar.</span></label>
+<p class="ajuda">Só no receptor e no Bluetooth. Mexa o mouse para acordar.</p>
+</div>
+<div class="rodape">
+<span class="estado" id="m-chip" role="status"></span>
+<button class="link" id="m-desfazer" disabled>Desfazer</button>
+</div>
+</div>
 </section>
 
-<section class="secao">
-<div class="cabeca">
-<span><h2>Botões</h2><span class="pequeno">No Bluetooth voltam ao padrão; o app troca pelo PC (em breve).</span>
-<span class="cor-desenho" role="group" aria-label="Cor do mouse no desenho"><span class="pequeno">Cor do desenho</span><button type="button" class="amostra" data-cor-mouse="202327" style="background:#202327" aria-label="Preto"></button><button type="button" class="amostra" data-cor-mouse="E9EAE7" style="background:#E9EAE7" aria-label="Branco"></button><input type="color" id="cor-mouse" value="#202327" aria-label="Outra cor"></span></span>
-<button class="botao primario" id="m-trocar">Trocar função</button>
+<!-- ===================== TECLADO ===================== -->
+<section id="teclado" class="tela cheia" aria-label="Teclado" data-aba="luz">
+<div class="espuma">
+<div class="entre" style="align-items: flex-start">
+<h1 class="nome">F99 Pro<small>Teclado sem fio</small></h1>
+<div class="chips" style="margin-top: 2px"><span class="chip-info"><span class="ponto x-t-ponto"></span><span class="x-t-con">procurando…</span></span><span class="chip-info x-t-bat"></span></div>
 </div>
-<div class="mapa" id="mapa-botoes">
-<svg viewBox="0 0 140 235" width="149" height="250" class="mapa-mouse" role="img" aria-label="Mouse visto de cima">
-<defs><radialGradient id="corpo2" cx="0.42" cy="0.62" r="0.7"><stop offset="0" style="stop-color: var(--mouse-claro)"/><stop offset="0.55" style="stop-color: var(--mouse-meio)"/><stop offset="1" style="stop-color: var(--mouse-escuro)"/></radialGradient><clipPath id="casca2"><path d="M69.0 0.5 L22.5 10.0 L19.5 12.5 L17.5 15.0 L16.0 17.5 L14.5 20.0 L13.5 22.5 L12.5 25.0 L11.0 32.0 L10.5 34.5 L10.5 37.0 L10.0 39.5 L10.5 42.0 L10.5 44.5 L10.5 51.5 L11.0 54.0 L11.0 56.5 L11.5 59.0 L11.0 61.5 L11.0 64.0 L11.0 66.5 L11.0 69.0 L11.0 71.5 L11.5 74.0 L11.5 76.5 L11.5 79.0 L11.5 81.5 L11.5 84.0 L11.5 86.5 L11.5 92.0 L13.5 96.0 L13.5 98.5 L12.0 101.0 L12.0 103.5 L12.0 106.0 L12.5 110.0 L13.0 118.5 L13.0 121.0 L12.5 123.5 L12.5 126.0 L12.5 128.5 L12.0 131.0 L12.0 133.5 L11.5 136.0 L11.0 138.5 L11.0 141.0 L10.5 143.5 L10.0 146.0 L10.0 148.5 L9.5 151.0 L9.5 153.5 L9.0 156.0 L8.5 158.5 L8.5 161.0 L8.0 163.5 L8.0 166.0 L7.5 168.5 L7.5 171.0 L7.0 173.5 L7.0 176.0 L7.0 178.5 L7.5 181.0 L8.0 183.5 L8.0 186.0 L8.5 188.5 L9.0 191.0 L9.5 193.5 L10.5 196.0 L11.5 198.5 L12.5 201.0 L14.0 203.5 L15.5 206.0 L17.5 208.5 L18.5 210.0 L20.0 212.5 L22.0 214.5 L24.0 216.0 L26.0 218.0 L28.0 219.5 L30.0 221.0 L32.0 222.0 L34.0 223.5 L36.0 224.5 L38.0 225.5 L40.0 226.5 L42.0 227.5 L44.0 228.0 L46.0 229.0 L48.0 229.5 L50.0 230.0 L52.0 230.5 L54.0 231.0 L56.0 231.5 L58.0 231.5 L60.0 232.0 L62.0 232.5 L64.0 232.5 L66.0 233.0 L68.0 233.0 L70.0 232.5 L72.0 232.0 L74.0 231.5 L76.0 231.5 L78.0 231.0 L80.0 230.5 L82.0 230.0 L84.0 229.5 L86.0 228.5 L88.0 227.5 L90.0 227.0 L92.0 225.5 L94.0 224.5 L96.0 223.5 L98.0 222.0 L100.0 220.5 L102.0 219.0 L104.0 217.5 L106.0 215.5 L108.0 213.5 L110.0 211.5 L112.5 208.5 L114.5 206.0 L116.5 203.5 L118.0 201.0 L119.5 198.5 L121.0 196.0 L122.5 193.5 L123.5 191.0 L124.5 188.5 L125.5 186.0 L126.5 183.5 L127.5 181.0 L128.0 178.5 L129.0 176.0 L129.5 173.5 L130.0 171.0 L130.5 168.5 L131.0 166.0 L131.0 163.5 L131.5 161.0 L132.0 158.5 L132.0 156.0 L132.5 153.5 L132.5 151.0 L132.5 148.5 L133.0 146.0 L132.5 143.5 L132.5 141.0 L132.5 138.5 L132.0 136.0 L132.0 133.5 L131.5 131.0 L131.5 128.5 L131.5 126.0 L131.0 123.5 L131.0 121.0 L130.5 118.5 L129.5 110.0 L129.0 106.0 L128.5 103.5 L128.5 101.0 L128.0 98.5 L127.5 96.0 L127.5 92.0 L127.0 86.5 L127.0 84.0 L127.0 81.5 L127.0 79.0 L127.0 76.5 L127.0 74.0 L127.0 71.5 L127.0 69.0 L127.0 66.5 L127.0 64.0 L127.0 61.5 L127.0 59.0 L127.0 56.5 L127.0 54.0 L127.0 51.5 L127.0 44.5 L127.0 42.0 L126.5 39.5 L126.5 37.0 L126.0 34.5 L125.5 32.0 L123.5 25.0 L122.0 22.5 L120.5 20.0 L119.0 17.5 L116.5 15.0 L114.0 12.5 L110.0 10.0 Z"/></clipPath></defs>
-<path d="M69.0 0.5 L22.5 10.0 L19.5 12.5 L17.5 15.0 L16.0 17.5 L14.5 20.0 L13.5 22.5 L12.5 25.0 L11.0 32.0 L10.5 34.5 L10.5 37.0 L10.0 39.5 L10.5 42.0 L10.5 44.5 L10.5 51.5 L11.0 54.0 L11.0 56.5 L11.5 59.0 L11.0 61.5 L11.0 64.0 L11.0 66.5 L11.0 69.0 L11.0 71.5 L11.5 74.0 L11.5 76.5 L11.5 79.0 L11.5 81.5 L11.5 84.0 L11.5 86.5 L11.5 92.0 L13.5 96.0 L13.5 98.5 L12.0 101.0 L12.0 103.5 L12.0 106.0 L12.5 110.0 L13.0 118.5 L13.0 121.0 L12.5 123.5 L12.5 126.0 L12.5 128.5 L12.0 131.0 L12.0 133.5 L11.5 136.0 L11.0 138.5 L11.0 141.0 L10.5 143.5 L10.0 146.0 L10.0 148.5 L9.5 151.0 L9.5 153.5 L9.0 156.0 L8.5 158.5 L8.5 161.0 L8.0 163.5 L8.0 166.0 L7.5 168.5 L7.5 171.0 L7.0 173.5 L7.0 176.0 L7.0 178.5 L7.5 181.0 L8.0 183.5 L8.0 186.0 L8.5 188.5 L9.0 191.0 L9.5 193.5 L10.5 196.0 L11.5 198.5 L12.5 201.0 L14.0 203.5 L15.5 206.0 L17.5 208.5 L18.5 210.0 L20.0 212.5 L22.0 214.5 L24.0 216.0 L26.0 218.0 L28.0 219.5 L30.0 221.0 L32.0 222.0 L34.0 223.5 L36.0 224.5 L38.0 225.5 L40.0 226.5 L42.0 227.5 L44.0 228.0 L46.0 229.0 L48.0 229.5 L50.0 230.0 L52.0 230.5 L54.0 231.0 L56.0 231.5 L58.0 231.5 L60.0 232.0 L62.0 232.5 L64.0 232.5 L66.0 233.0 L68.0 233.0 L70.0 232.5 L72.0 232.0 L74.0 231.5 L76.0 231.5 L78.0 231.0 L80.0 230.5 L82.0 230.0 L84.0 229.5 L86.0 228.5 L88.0 227.5 L90.0 227.0 L92.0 225.5 L94.0 224.5 L96.0 223.5 L98.0 222.0 L100.0 220.5 L102.0 219.0 L104.0 217.5 L106.0 215.5 L108.0 213.5 L110.0 211.5 L112.5 208.5 L114.5 206.0 L116.5 203.5 L118.0 201.0 L119.5 198.5 L121.0 196.0 L122.5 193.5 L123.5 191.0 L124.5 188.5 L125.5 186.0 L126.5 183.5 L127.5 181.0 L128.0 178.5 L129.0 176.0 L129.5 173.5 L130.0 171.0 L130.5 168.5 L131.0 166.0 L131.0 163.5 L131.5 161.0 L132.0 158.5 L132.0 156.0 L132.5 153.5 L132.5 151.0 L132.5 148.5 L133.0 146.0 L132.5 143.5 L132.5 141.0 L132.5 138.5 L132.0 136.0 L132.0 133.5 L131.5 131.0 L131.5 128.5 L131.5 126.0 L131.0 123.5 L131.0 121.0 L130.5 118.5 L129.5 110.0 L129.0 106.0 L128.5 103.5 L128.5 101.0 L128.0 98.5 L127.5 96.0 L127.5 92.0 L127.0 86.5 L127.0 84.0 L127.0 81.5 L127.0 79.0 L127.0 76.5 L127.0 74.0 L127.0 71.5 L127.0 69.0 L127.0 66.5 L127.0 64.0 L127.0 61.5 L127.0 59.0 L127.0 56.5 L127.0 54.0 L127.0 51.5 L127.0 44.5 L127.0 42.0 L126.5 39.5 L126.5 37.0 L126.0 34.5 L125.5 32.0 L123.5 25.0 L122.0 22.5 L120.5 20.0 L119.0 17.5 L116.5 15.0 L114.0 12.5 L110.0 10.0 Z" fill="url(#corpo2)" stroke="#0B0C0E" stroke-width="0.8" stroke-linejoin="round"/>
-<g clip-path="url(#casca2)">
-<path class="zona" data-botao="1" d="M-2 -2 H68.5 V106.5 Q38 106 -2 98 Z"/>
-<path class="zona" data-botao="2" d="M69.5 -2 H142 V98 Q100 106 69.5 106.5 Z"/>
-</g>
-<rect class="zona roda" data-botao="3" x="59" y="19" width="19" height="41" rx="8"/>
-<path d="M62 25 H75 M62 29 H75 M62 33 H75 M62 37 H75 M62 41 H75 M62 45 H75 M62 49 H75 M62 53 H75" stroke="#0E0F11" stroke-width="1.1" pointer-events="none"/>
-<rect class="zona" data-botao="4" x="11" y="63" width="4" height="31" rx="2"/>
-<rect class="zona" data-botao="5" x="11" y="101" width="4" height="34" rx="2"/>
-<circle class="zona embaixo" data-botao="6" cx="95.5" cy="111" r="7"/>
-</svg>
-<svg class="mapa-linhas" width="432" height="280" aria-hidden="true" id="mapa-linhas"></svg>
-<div id="mapa-rotulos"></div>
+<div class="desenhos-teclado">
+<div id="teclado-grande" aria-label="Prévia da luz do teclado" role="img"></div>
+<div id="teclado-teclas" role="group" aria-label="Teclado: escolha a tecla"></div>
+<div id="teclado-pintar" role="group" aria-label="Teclado para pintar"></div>
 </div>
-</section>
 </div>
-</main>
+
+<div class="ficha">
+<div class="abas" role="tablist" aria-label="Seções do teclado" id="t-abas">
+<button role="tab" data-aba="luz" aria-selected="true">Luz</button>
+<button role="tab" data-aba="pintar" aria-selected="false">Luz por tecla</button>
+<button role="tab" data-aba="teclas" aria-selected="false">Teclas</button>
+<button role="tab" data-aba="geral" aria-selected="false">Geral</button>
+<span class="estado" id="t-chip" role="status" style="margin-left: auto; align-self: center"></span>
+</div>
+<div class="aviso" id="t-aviso2" role="alert" style="margin-bottom: 10px"></div>
+
+<!-- aba Luz -->
+<div class="aba" data-aba="luz">
+<div class="duas-colunas">
+<div class="coluna">
+<div class="segmentos" role="tablist" aria-label="Grupos de efeitos" id="t-grupos" style="align-self: flex-start"></div>
+<div class="lista-efeitos" id="t-efeitos" role="group" aria-label="Efeitos"></div>
+<p class="ajuda" style="margin-top: 0"><b id="t-ef-nome">—</b>: <span id="t-ef-desc"></span></p>
+<a class="botao principal" id="t-pintar" href="#teclado/pintar">Pintar tecla por tecla</a>
+<p class="ajuda" style="margin-top: auto">Ao escolher, o teclado muda na hora. Desfazer volta ao que estava antes.</p>
+</div>
+<div class="coluna painel-luz">
+<div id="t-c-brilho"><span class="grupo-titulo">Brilho</span><div class="passos" id="t-brilho" role="radiogroup" aria-label="Brilho"></div></div>
+<div id="t-c-vel"><span class="grupo-titulo">Velocidade</span><div class="passos" id="t-vel" role="radiogroup" aria-label="Velocidade"></div></div>
+<div id="t-c-cor"><span class="grupo-titulo">Cor</span><div class="cores" id="t-paleta"></div>
+<label class="interruptor" id="t-c-colorido"><span>Cores aleatórias</span><input type="checkbox" id="t-colorido"></label></div>
+<div class="erro" id="t-erro" role="alert"></div>
+<div class="rodape"><span class="esquerda pequeno" id="t-ef-orig"></span><button class="link" id="t-desfazer" disabled>Desfazer</button></div>
+<!-- efeito do app (cor ao vivo): cobre a coluna inteira -->
+<div class="painel-app" id="t-app" hidden>
+<div><h2 id="a-nome">Música</h2><span class="pequeno" id="a-desc"></span></div>
+<div class="linha" style="align-items: flex-start; gap: 18px">
+<div><span class="grupo-titulo">Modo</span><div class="segmentos" id="a-modo" role="radiogroup" aria-label="Modo"></div></div>
+<div><span class="grupo-titulo">Sensibilidade</span><div class="passos" id="a-sens" role="radiogroup" aria-label="Sensibilidade"></div></div>
+</div>
+<div><span class="grupo-titulo">Cor</span><div class="cores" id="a-paleta"></div>
+<label class="interruptor"><span>Colorido</span><input type="checkbox" id="a-colorido"></label></div>
+<span class="pequeno" id="a-situacao"></span>
+<div class="erro" id="a-erro" role="alert"></div>
+<div class="rodape"><button class="botao" id="a-desligar">Desligar</button><button class="botao principal" id="a-ligar">Ligar no teclado</button></div>
+</div>
+</div>
+</div>
+</div>
+
+<!-- aba Luz por tecla -->
+<div class="aba" data-aba="pintar" hidden>
+<div class="duas-colunas">
+<div class="coluna">
+<div class="entre">
+<span class="linha"><span class="amostra-grande" id="p-pincel"></span><span><b>Cor do pincel</b><br><span class="pequeno" id="p-hex">—</span></span></span>
+<span class="linha"><span class="segmentos" role="radiogroup" aria-label="Ferramenta" id="p-ferramenta">
+<button type="button" role="radio" data-ferramenta="pintar" aria-checked="true">Pintar</button>
+<button type="button" role="radio" data-ferramenta="apagar" aria-checked="false">Apagar</button>
+</span><input type="color" id="p-cor" aria-label="Escolher outra cor"></span>
+</div>
+<div class="cores" id="p-paleta"></div>
+<p class="ajuda" style="margin-top: auto">Escolha uma cor e clique nas teclas do desenho. Gravar liga o efeito "Por tecla"; o teclado não devolve as cores, então o app guarda uma cópia no PC.</p>
+</div>
+<div class="coluna">
+<span class="grupo-titulo" style="margin: 0">Atalhos</span>
+<button type="button" class="botao" id="p-todas">Pintar todas com esta cor</button>
+<button type="button" class="botao" id="p-wasd">Destacar WASD e setas</button>
+<button type="button" class="botao" id="p-limpar">Apagar todas</button>
+<div class="erro" id="p-erro" role="alert"></div>
+<div class="rodape"><span class="estado" id="p-chip" role="status"></span><button type="button" class="botao principal" id="p-gravar">Gravar no teclado</button></div>
+</div>
+</div>
+</div>
+
+<!-- aba Teclas -->
+<div class="aba" data-aba="teclas" hidden>
+<div class="duas-colunas">
+<div class="coluna">
+<div><h2 id="k-titulo">Escolha uma tecla no desenho</h2><span class="pequeno" id="k-agora"></span></div>
+<div class="segmentos" id="k-tipos" role="radiogroup" aria-label="O que a tecla faz" style="align-self: flex-start">
+<button type="button" role="radio" data-tipo="padrao">Padrão</button>
+<button type="button" role="radio" data-tipo="tecla">Outra tecla ou atalho</button>
+<button type="button" role="radio" data-tipo="midia">Multimídia</button>
+<button type="button" role="radio" data-tipo="macro">Macro</button>
+<button type="button" role="radio" data-tipo="desativar">Desativar</button>
+</div>
+<div id="k-tecla" class="linha-tecla" hidden>
+<div class="linha"><div class="segmentos soltos" id="k-mods"></div><b class="combo" id="k-combo">—</b></div>
+<button type="button" class="captura" id="k-capturar">Clique aqui e aperte a tecla</button>
+</div>
+<div id="k-midia" hidden><select id="k-lista-midia" aria-label="Função multimídia"></select></div>
+<div id="k-macro" hidden>
+<div class="linha-tecla" id="m-escolha">
+<select id="k-lista-macro" aria-label="Macro desta tecla"></select>
+<button type="button" class="botao" id="m-nova">Criar macro</button>
+<button type="button" class="botao" id="m-editar">Editar macro</button>
+<button type="button" class="botao" id="m-excluir">Excluir macro</button>
+<span id="m-rotulo-vezes" class="linha-modo">
+<select id="m-modo" aria-label="Como a macro repete">
+<option value="vezes">Repetir um número de vezes</option>
+<option value="segurar">Repetir enquanto segurar a tecla</option>
+<option value="ate_outra">Repetir até apertar outra tecla</option>
+</select>
+<label id="m-rotulo-num"><input id="m-vezes" type="number" min="1" max="99" value="1" aria-label="Quantas vezes a macro roda"> vez(es)</label>
+</span>
+</div>
+<p class="ajuda">A macro é gravada no teclado e roda sem o app aberto.</p>
+</div>
+<div class="erro" id="k-erro" role="alert"></div>
+</div>
+<div class="coluna">
+<div class="entre"><h2>Teclas trocadas</h2><span class="pequeno" id="k-conta">nenhuma</span></div>
+<span class="pequeno">Não funcionou? Aperte <b>Fn + W</b>: as trocas só valem no modo Windows (Fn + Q é o modo Mac).</span>
+<ul class="lista-trocas" id="k-lista"></ul>
+<div class="rodape">
+<button type="button" class="link discreto esquerda" id="k-tudo-padrao">Voltar tudo ao padrão</button>
+<button type="button" class="botao principal" id="k-gravar" disabled>Gravar no teclado</button>
+</div>
+</div>
+</div>
+</div>
+
+<!-- aba Geral -->
+<div class="aba" data-aba="geral" hidden>
+<div class="grade-geral">
+<div><label for="t-sono"><h2>Apagar sem uso depois de</h2></label><select id="t-sono"></select>
+<span class="pequeno">Só sem fio. Qualquer tecla acorda.</span></div>
+<div><h2>Resposta das teclas</h2>
+<div class="segmentos" id="t-debounce" role="radiogroup" aria-label="Resposta das teclas (debounce)" style="align-self: flex-start"></div>
+<span class="pequeno">Filtro contra toque duplo (debounce). 1 = mais rápido, 4 = mais seguro. Suba se uma tecla digitar duas vezes.</span></div>
+<div><h2>Teclado</h2><span>Firmware <b id="t-fw">—</b></span><span class="pequeno">Lido às <span id="t-lido">—</span></span></div>
+</div>
+</div>
+</div>
 </section>
 
-<!-- diálogo: editar DPI -->
+</div>
+</div>
+</div>
+
+<!-- diálogo: editar níveis de DPI -->
 <dialog id="dlg-dpi" aria-labelledby="dlg-dpi-titulo">
 <form method="dialog" class="dialogo">
-<header class="cabeca"><span><h2 id="dlg-dpi-titulo">Níveis de DPI</h2><span class="pequeno">O botão de DPI embaixo do mouse percorre os níveis ativos, nesta ordem.</span></span>
+<header class="cabeca"><span><h2 id="dlg-dpi-titulo">Níveis de sensibilidade</h2><span class="pequeno">O botão de DPI embaixo do mouse percorre os níveis ativos, nesta ordem.</span></span>
 <button class="fechar" value="cancelar" aria-label="Fechar sem gravar">✕</button></header>
 <div class="cabeca"><b>Quantos níveis o botão usa</b><div class="segmentos" id="dpi-niveis" role="radiogroup" aria-label="Quantidade de níveis"></div></div>
 <div class="tabela-dpi">
@@ -140,13 +299,13 @@ window.addEventListener("unhandledrejection", (e) => __reg(`PROMESSA ${e.reason}
 <span class="pequeno">De 50 a 18.000. O mouse aceita passos de 50 até 10.000, de 100 até 12.000 e de 1.000 acima disso; o app arredonda sozinho.</span>
 <div class="erro" id="dpi-erro"></div>
 <footer class="cabeca">
-<button type="button" class="link" id="dpi-padrao">Voltar ao padrão de fábrica</button>
-<span class="botoes"><button class="botao" value="cancelar">Cancelar</button><button type="button" class="botao primario" id="dpi-gravar">Gravar no mouse</button></span>
+<button type="button" class="link discreto" id="dpi-padrao">Valores de fábrica</button>
+<span class="botoes"><button class="botao" value="cancelar">Cancelar</button><button type="button" class="botao principal" id="dpi-gravar">Gravar no mouse</button></span>
 </footer>
 </form>
 </dialog>
 
-<!-- diálogo: editar macro do teclado (fora da aba Teclas para não mudar a altura da tela) -->
+<!-- diálogo: editar macro do teclado -->
 <dialog id="dlg-macro" aria-labelledby="dlg-macro-titulo">
 <form method="dialog" class="dialogo">
 <header class="cabeca"><span><h2 id="dlg-macro-titulo">Macro</h2><span class="pequeno">Gravada no teclado; roda sem o app aberto.</span></span>
@@ -158,12 +317,12 @@ window.addEventListener("unhandledrejection", (e) => __reg(`PROMESSA ${e.reason}
 <div class="erro" id="m-erro"></div>
 <footer class="cabeca">
 <span></span>
-<span class="botoes"><button class="botao" value="cancelar">Cancelar</button><button type="button" class="botao primario" id="m-salvar">Salvar macro</button></span>
+<span class="botoes"><button class="botao" value="cancelar">Cancelar</button><button type="button" class="botao principal" id="m-salvar">Salvar macro</button></span>
 </footer>
 </form>
 </dialog>
 
-<!-- diálogo: trocar função -->
+<!-- diálogo: trocar função de um botão do mouse -->
 <dialog id="dlg-funcao" aria-labelledby="dlg-funcao-titulo">
 <form method="dialog" class="dialogo largo">
 <header class="cabeca"><span><span class="pequeno" id="fn-qual">—</span><h2 id="dlg-funcao-titulo">Trocar função</h2></span>
@@ -181,187 +340,69 @@ window.addEventListener("unhandledrejection", (e) => __reg(`PROMESSA ${e.reason}
 <button type="button" class="captura" id="fn-capturar">Clique aqui e aperte a tecla</button>
 <span>Resultado: <b class="combo" id="fn-combo">—</b></span>
 </div>
+<div id="fn-disparo" class="fn-bloco" hidden>
+<label class="campo"><span class="rotulo-campo">Intervalo entre os cliques (5 a 255; menor = mais rápido)</span>
+<input id="fd-intervalo" type="number" min="5" max="255" value="50"></label>
+<label class="campo"><span class="rotulo-campo">Quantos cliques por toque (0 = enquanto segurar)</span>
+<input id="fd-vezes" type="number" min="0" max="255" value="3"></label>
+<button type="button" class="botao" id="fd-triplo" style="align-self: flex-start">Triplo (como o "Triple Fire" do software)</button>
+</div>
+<div id="fn-macro" class="fn-bloco" hidden>
+<button type="button" class="captura" id="fm-gravar">Clique aqui e aperte as teclas da macro</button>
+<ol class="lista-trocas" id="fm-eventos"></ol>
+<span class="pequeno" id="fm-info"></span>
+<span class="linha-modo">
+<select id="fm-modo" aria-label="Como a macro repete">
+<option value="vezes">Repetir um número de vezes</option>
+<option value="segurar">Repetir enquanto segurar o botão</option>
+<option value="ate_apertar">Repetir até apertar o botão de novo</option>
+</select>
+<label id="fm-rotulo-vezes"><input id="fm-vezes" type="number" min="1" max="255" value="1" aria-label="Quantas vezes a macro roda"> vez(es)</label>
+</span>
+</div>
 </div>
 </div>
 <div class="erro" id="fn-erro"></div>
 <footer class="cabeca">
-<button type="button" class="link" id="fn-padrao">Voltar ao padrão</button>
-<span class="botoes"><button class="botao" value="cancelar">Cancelar</button><button type="button" class="botao primario" id="fn-gravar">Gravar no mouse</button></span>
+<button type="button" class="link discreto" id="fn-padrao">Voltar ao padrão</button>
+<span class="botoes"><button class="botao" value="cancelar">Cancelar</button><button type="button" class="botao principal" id="fn-gravar">Gravar no mouse</button></span>
 </footer>
 </form>
 </dialog>
 
-<!-- ===================== TECLADO ===================== -->
-<section id="teclado" class="tela aparelho" aria-label="Teclado" data-aba="luz">
-<nav class="lateral">
-<a class="voltar" href="#inicio">← Periféricos</a>
-<a class="item-lateral" href="#mouse"><span class="l1">Mouse <span class="x-m-bat">—</span></span><span class="pequeno x-m-con">—</span></a>
-<a class="item-lateral atual" href="#teclado"><span class="l1">Teclado <span class="x-t-bat">—</span></span><span class="pequeno x-t-con">—</span></a>
-<span class="espaco"></span><span class="pequeno" style="padding: 0 12px">Fica na bandeja ao fechar</span>
-</nav>
-<main>
-<header class="topo">
-<div><h1>F99 Pro</h1><span class="sub" id="t-sub">—</span></div>
-<span style="display: flex; align-items: center; gap: 14px">
-<span class="chip" id="t-chip" role="status"></span>
-<span class="segmentos" role="tablist" aria-label="Seções do teclado" id="t-abas">
-<button role="tab" data-aba="luz" aria-selected="true">Luz</button>
-<button role="tab" data-aba="geral" aria-selected="false">Geral</button>
-<button role="tab" data-aba="teclas" aria-selected="false">Teclas</button>
-</span>
-</span>
-</header>
-<div class="aviso" id="t-aviso2"></div>
-
-<section aria-label="Desenho do teclado" class="palco-teclado"><div id="teclado-grande"></div></section>
-
-<div class="aba" data-aba="luz">
-<div class="duas-luz">
-<section class="secao">
-<div class="abas-grupo" role="tablist" aria-label="Grupos de efeitos" id="t-grupos"></div>
-<div class="cartoes-efeito" id="t-efeitos"></div>
-</section>
-<section class="secao painel-efeito" aria-live="polite">
-<span class="cabeca"><h2 id="t-ef-nome">—</h2><span class="pequeno" id="t-ef-orig"></span></span>
-<span class="pequeno" id="t-ef-desc"></span>
-<a class="botao primario" id="t-pintar" href="#luz-por-tecla" style="display: flex; align-items: center; justify-content: center; text-decoration: none">Pintar tecla por tecla</a>
-<div class="campo" id="t-c-brilho"><span class="rotulo-campo">Brilho</span><div class="segmentos" id="t-brilho" role="radiogroup" aria-label="Brilho"></div></div>
-<div class="campo" id="t-c-vel"><span class="rotulo-campo">Velocidade</span><div class="segmentos" id="t-vel" role="radiogroup" aria-label="Velocidade"></div></div>
-<div class="campo" id="t-c-cor"><span class="rotulo-campo">Cor</span>
-<div class="paleta" id="t-paleta"></div>
-<label class="linha-check" id="t-c-colorido"><input type="checkbox" id="t-colorido"><span>Cores aleatórias</span></label>
-</div>
-<div class="erro" id="t-erro"></div>
-<span class="botoes" style="margin-top: auto">
-<button class="botao" id="t-desfazer" disabled>Desfazer</button>
-<button class="botao primario" id="t-gravar" disabled>Gravar no teclado</button>
-</span>
-<!-- efeito do app (cor ao vivo): cobre o painel inteiro, para a altura da tela não mudar -->
-<div class="painel-app" id="t-app" hidden>
-<span class="cabeca"><h2 id="a-nome">Música</h2><span class="pequeno">efeito do app</span></span>
-<span class="pequeno" id="a-desc"></span>
-<div class="campo"><span class="rotulo-campo">Modo</span><div class="segmentos" id="a-modo" role="radiogroup" aria-label="Modo"></div></div>
-<div class="campo"><span class="rotulo-campo">Sensibilidade</span><div class="segmentos" id="a-sens" role="radiogroup" aria-label="Sensibilidade"></div></div>
-<div class="campo"><span class="rotulo-campo">Cor</span>
-<div class="paleta" id="a-paleta"></div>
-<label class="linha-check"><input type="checkbox" id="a-colorido"><span>Colorido</span></label>
-</div>
-<span class="pequeno" id="a-situacao"></span>
-<div class="erro" id="a-erro"></div>
-<span class="botoes" style="margin-top: auto">
-<button class="botao" id="a-desligar">Desligar</button>
-<button class="botao primario" id="a-ligar">Ligar no teclado</button>
-</span>
-</div>
-</section>
-</div>
-</div>
-
-<div class="aba" data-aba="geral" hidden>
-<div class="grade-geral">
-<section class="secao"><label class="campo"><span class="rotulo-campo">Apagar sem uso depois de</span><select id="t-sono"></select>
-<span class="pequeno">Só sem fio. Qualquer tecla acorda.</span></label></section>
-<section class="secao"><div class="campo"><span class="rotulo-campo">Filtro de toque duplo (debounce)</span>
-<div class="segmentos" id="t-debounce" role="radiogroup" aria-label="Debounce"></div>
-<span class="pequeno">1 = mais rápido, 4 = mais seguro. Suba se uma tecla digitar duas vezes.</span></div></section>
-<section class="secao"><div class="campo"><span class="rotulo-campo">Teclado</span>
-<span>Firmware <b id="t-fw">—</b></span><span class="pequeno">Lido às <span id="t-lido">—</span></span></div></section>
-</div>
-</div>
-
-<div class="aba" data-aba="teclas" hidden>
-<section aria-label="Teclado: escolha a tecla" class="palco-teclado"><div id="teclado-teclas"></div></section>
-<div class="duas-teclas">
-<section class="secao">
-<div class="cabeca"><span><h2 id="k-titulo">Escolha uma tecla no desenho</h2><span class="pequeno" id="k-agora"></span></span></div>
-<div class="segmentos" id="k-tipos" role="radiogroup" aria-label="O que a tecla faz">
-<button type="button" role="radio" data-tipo="padrao">Padrão</button>
-<button type="button" role="radio" data-tipo="tecla">Outra tecla ou atalho</button>
-<button type="button" role="radio" data-tipo="midia">Multimídia</button>
-<button type="button" role="radio" data-tipo="macro">Macro</button>
-<button type="button" role="radio" data-tipo="desativar">Desativar</button>
-</div>
-<div id="k-tecla" class="linha-tecla" hidden>
-<div class="segmentos soltos" id="k-mods"></div>
-<button type="button" class="captura" id="k-capturar">Clique aqui e aperte a tecla</button>
-<b class="combo" id="k-combo">—</b>
-</div>
-<div id="k-midia" hidden><select id="k-lista-midia" aria-label="Função multimídia"></select></div>
-<div id="k-macro" hidden>
-<div class="linha-tecla" id="m-escolha">
-<select id="k-lista-macro" aria-label="Macro desta tecla"></select>
-<button type="button" class="botao" id="m-nova">Nova</button>
-<button type="button" class="botao" id="m-editar">Editar</button>
-<button type="button" class="botao" id="m-excluir">Excluir</button>
-<span id="m-rotulo-vezes" class="linha-modo">
-<select id="m-modo" aria-label="Como a macro repete">
-<option value="vezes">Repetir um número de vezes</option>
-<option value="segurar">Repetir enquanto segurar a tecla</option>
-<option value="ate_outra">Repetir até apertar outra tecla</option>
-</select>
-<label id="m-rotulo-num"><input id="m-vezes" type="number" min="1" max="99" value="1" aria-label="Quantas vezes a macro roda"> vez(es)</label>
-</span>
-</div>
-<span class="pequeno">A macro é gravada no teclado e roda sem o app aberto.</span>
-</div>
-<div class="erro" id="k-erro"></div>
-</section>
-<section class="secao">
-<div class="cabeca"><h2>Teclas trocadas</h2><span class="pequeno" id="k-conta">nenhuma</span></div>
-<span class="pequeno">Não funcionou? Aperte <b>Fn + W</b>: as trocas só valem no modo Windows (Fn + Q é o modo Mac).</span>
-<ul class="lista-trocas" id="k-lista"></ul>
-<span class="botoes" style="margin-top: auto">
-<button type="button" class="botao" id="k-tudo-padrao">Voltar tudo ao padrão</button>
-<button type="button" class="botao primario" id="k-gravar" disabled>Gravar no teclado</button>
-</span>
-</section>
-</div>
-</div>
-</main>
-</section>
-
-<!-- ===================== LUZ POR TECLA ===================== -->
-<section id="luz-por-tecla" class="tela" aria-label="Luz por tecla">
-<main class="pintar">
-<header class="topo">
-<div><a class="voltar" href="#teclado" style="padding: 0; min-height: 32px">← Teclado</a>
-<h1>Luz por tecla</h1><span class="sub">Escolha uma cor embaixo e clique nas teclas para pintar.</span></div>
-<span style="display: flex; align-items: center; gap: 14px">
-<span class="chip" id="p-chip" role="status"></span>
-<span class="segmentos" role="radiogroup" aria-label="Ferramenta" id="p-ferramenta">
-<button type="button" role="radio" data-ferramenta="pintar" aria-checked="true">Pintar</button>
-<button type="button" role="radio" data-ferramenta="apagar" aria-checked="false">Apagar</button>
-</span>
-</span>
-</header>
-<section aria-label="Teclado para pintar" class="palco-teclado"><div id="teclado-pintar"></div></section>
-<div class="duas-pintar">
-<section class="secao">
-<div class="cabeca"><span style="display: flex; flex-direction: row; align-items: center; gap: 12px">
-<span class="amostra-grande" id="p-pincel"></span><span style="display: flex; flex-direction: column"><b>Cor do pincel</b><span class="pequeno" id="p-hex">—</span></span></span>
-<input type="color" id="p-cor" aria-label="Escolher outra cor"></div>
-<div class="paleta" id="p-paleta"></div>
-</section>
-<section class="secao">
-<b>Atalhos</b>
-<button type="button" class="botao" id="p-todas">Pintar todas com esta cor</button>
-<button type="button" class="botao" id="p-wasd">Destacar WASD e setas</button>
-<button type="button" class="botao" id="p-limpar">Apagar todas</button>
-</section>
-</div>
-<footer class="cabeca">
-<span class="pequeno">Gravar liga o efeito "Por tecla". O teclado não devolve as cores, então o app guarda uma cópia no PC.</span>
-<span class="botoes"><a class="botao" href="#teclado" style="display: flex; align-items: center; text-decoration: none">Cancelar</a>
-<button type="button" class="botao primario" id="p-gravar">Gravar no teclado</button></span>
+<!-- diálogo: nova cena -->
+<dialog id="dlg-cena" aria-labelledby="dlg-cena-titulo">
+<form method="dialog" class="dialogo estreito">
+<header class="cabeca"><span><h2 id="dlg-cena-titulo">Nova cena</h2><span class="pequeno">Guarda o jeito que o mouse e o teclado estão agora.</span></span>
+<button class="fechar" value="cancelar" aria-label="Fechar sem salvar">✕</button></header>
+<label class="campo"><span class="rotulo-campo">Nome</span><input id="c-nome" type="text" maxlength="24" placeholder="Ex.: Jogo, Trabalho, Noite"></label>
+<div class="campo"><span class="rotulo-campo">O que entra</span><span id="c-resumo-m"></span><span id="c-resumo-t"></span></div>
+<div class="erro" id="c-erro"></div>
+<footer class="cabeca"><span></span>
+<span class="botoes"><button class="botao" value="cancelar">Cancelar</button><button type="button" class="botao principal" id="c-salvar">Salvar cena</button></span>
 </footer>
-<div class="erro" id="p-erro"></div>
-</main>
-</section>
+</form>
+</dialog>
+
+<!-- diálogo: preferências -->
+<dialog id="dlg-prefs" aria-labelledby="dlg-prefs-titulo">
+<form method="dialog" class="dialogo estreito">
+<header class="cabeca"><h2 id="dlg-prefs-titulo">Preferências</h2><button class="fechar" value="fechar" aria-label="Fechar">✕</button></header>
+<div class="campo"><span class="rotulo-campo">Cor do mouse no desenho</span>
+<span class="cor-desenho" role="group" aria-label="Cor do mouse no desenho">
+<button type="button" class="cor" data-cor-mouse="202327" style="background: #202327" aria-label="Preto"></button>
+<button type="button" class="cor" data-cor-mouse="E9EAE7" style="background: #E9EAE7" aria-label="Branco"></button>
+<input type="color" id="cor-mouse" value="#202327" aria-label="Outra cor"></span></div>
+<span class="pequeno">Fechar a janela só a esconde: o app continua na bandeja, perto do relógio. Para sair, use o menu da bandeja.</span>
+<span class="pequeno" id="versao"></span>
+</form>
+</dialog>
 
 <script src="app.js"></script>
 <script src="mouse.js"></script>
 <script src="teclado.js"></script>
 <script src="pintar.js"></script>
 <script src="teclas.js"></script>
+<script src="inicio.js"></script>
 </body>
 </html>

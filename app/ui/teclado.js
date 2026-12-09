@@ -1,9 +1,12 @@
-// Gerenciador de Periféricos — tela do teclado (fase 3: luz, sono e debounce gravam de verdade).
+// Gerenciador de Periféricos — tela do teclado (A+: desenho aceso em cima, ficha com abas embaixo).
+// Na aba Luz a escolha vale na hora (grava no teclado) e Desfazer volta ao que estava antes.
 // Usa $, todos, minutos, hora, conexao, bateria, desenharTeclado, iluminarTeclado e EFEITOS_PT de app.js.
 "use strict";
 
 // Efeitos do firmware. Flags do KB.ini (LedOptN): velocidade, aleatório (colorido), cor. anim = só para a prévia.
 // [hw, grupo, nome original, vel, aleatório, cor, anim, descrição]
+// Fora: Shadow_disappear (9), Retinue scanning (14) e Rotating storm (18). O software oficial do F99 Pro não os oferece e,
+// gravados, o teclado apaga (testado em 2026-12-09): o firmware não os tem.
 const FX = [
   [1, "fixos", "Fixed_on", 0, 1, 1, "fixo", "Todas as teclas acesas numa cor, sem movimento."],
   [21, "fixos", "Self-define", 0, 0, 0, "portecla", "Cada tecla com a cor que você pintar. Fica gravado no teclado."],
@@ -12,22 +15,15 @@ const FX = [
   [6, "ondas", "Rainbow_wheel", 1, 1, 1, "radial", "Um arco-íris em volta do centro do teclado, girando devagar."],
   [11, "ondas", "Neon_stream", 1, 1, 1, "onda", "Uma onda de cor corre de um lado ao outro."],
   [13, "ondas", "Sine_wave", 1, 1, 1, "onda", "Ondas suaves de luz atravessando as fileiras."],
-  [14, "ondas", "Retinue scanning", 1, 1, 1, "onda", "Uma faixa de luz varre o teclado e volta."],
   [15, "ondas", "Rotating windmill", 1, 0, 0, "radial", "Pás de cor girando a partir do centro."],
   [16, "ondas", "Colorful waterfall", 1, 0, 0, "onda", "Cores descendo como uma cachoeira."],
-  [18, "ondas", "Rotating storm", 1, 1, 1, "radial", "Um redemoinho de cor girando rápido."],
   [12, "toque", "Reaction", 1, 1, 1, "toque", "Só acende a tecla que você aperta."],
   [7, "toque", "Ripples_shining", 1, 1, 1, "toque", "Cada toque solta uma onda em volta da tecla."],
   [5, "toque", "Raindrops", 1, 1, 1, "estrelas", "Pontos de luz caindo pelas colunas."],
   [4, "toque", "Flash_away", 1, 1, 1, "toque", "A tecla tocada pisca forte e some."],
-  [9, "toque", "Shadow_disappear", 1, 1, 1, "toque", "Tudo aceso; a tecla tocada apaga e volta aos poucos."],
   [17, "toque", "Blossoming", 1, 0, 0, "radial", "Cores se abrindo a partir das teclas."],
   [8, "toque", "Stars_twinkle", 1, 1, 1, "estrelas", "Teclas aleatórias piscando como estrelas."],
   [10, "toque", "Retro_snake", 1, 1, 1, "onda", "Uma linha de luz andando pelo teclado, como o jogo da cobrinha."],
-];
-const EM_BREVE = [
-  ["fixos", "Desligada", "em teste"],
-  ["meus", "Mapa de digitação", "do app · em breve"], ["meus", "Aviso", "do app · em breve"],
 ];
 // efeitos do app (cor ao vivo, app/efeitos.py): [id, nome, descrição, tira, modos [[id, nome]]]
 const FX_APP = [
@@ -37,7 +33,7 @@ const FX_APP = [
 const fxApp = (id) => FX_APP.find((f) => f[0] === id);
 let appSel = null;                                                  // efeito do app aberto no painel
 let appOpcoes = { modo: "barras", sensibilidade: 3, cor: null };    // null = colorido
-const GRUPOS = [["fixos", "Fixos"], ["ondas", "Ondas e cores"], ["toque", "Ao toque"], ["meus", "Criados por você"]];
+const GRUPOS = [["fixos", "Fixos"], ["ondas", "Ondas e cores"], ["toque", "Ao toque"], ["meus", "Do app"]];
 const PALETA = ["FF0000", "FF8800", "FFFF00", "00FF00", "00FFFF", "0000FF", "9B4DFF", "FF00FF", "FFFFFF"];
 const SONOS_T = [1, 1.5, 2, 3, 4, 5, 10, 15, 20];
 const STRIP = {
@@ -58,18 +54,28 @@ const fxDe = (hw) => FX.find((f) => f[0] === hw);
 const mesmo = (a, b) => a && b && a.efeito === b.efeito && a.brilho === b.brilho && a.velocidade === b.velocidade &&
   a.colorido === b.colorido && a.cor === b.cor;
 
-function chipT(texto, tipo) { const c = $("t-chip"); c.textContent = texto; c.className = "chip" + (tipo ? ` ${tipo}` : ""); }
+function chipT(texto, tipo) { const c = $("t-chip"); c.textContent = texto; c.className = "estado" + (tipo ? ` ${tipo}` : ""); }
 
 function doTeclado(t) {
   return { efeito: t.efeito, brilho: t.brilho, velocidade: t.velocidade, colorido: !!t.colorido, cor: t.cor };
 }
 
-// ---------- abas ----------
+// ---------- abas (Luz, Luz por tecla, Teclas, Geral); teclas.js e pintar.js também ouvem o clique ----------
 todos("#t-abas [data-aba]").forEach((b) => b.addEventListener("click", () => {
   todos("#t-abas [data-aba]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
   todos("#teclado .aba").forEach((a) => { a.hidden = a.dataset.aba !== b.dataset.aba; });
+  $("teclado").dataset.aba = b.dataset.aba;
+  if ($("teclado").classList.contains("ativa")) history.replaceState(null, "", `#teclado/${b.dataset.aba}`);
   pintarPrevia();
 }));
+window.addEventListener("tela", (ev) => { if (ev.detail !== "teclado") desfazerLuz = null; });
+$("t-abas").addEventListener("keydown", (ev) => {  // setas trocam de aba, como em qualquer lista de abas
+  const abas = [...todos("#t-abas [data-aba]")], i = abas.indexOf(document.activeElement);
+  if (i < 0 || !["ArrowLeft", "ArrowRight"].includes(ev.key)) return;
+  ev.preventDefault();
+  const alvo = abas[(i + (ev.key === "ArrowRight" ? 1 : abas.length - 1)) % abas.length];
+  alvo.focus(); alvo.click();
+});
 
 // ---------- prévia no desenho ----------
 // Motor da prévia. Segue o comportamento das prévias do software oficial da AULA (OemDrv.exe), descrito em
@@ -86,6 +92,22 @@ const mistura = (a, b, f) => a.map((v, i) => Math.trunc(v + (b[i] - v) * f));
 const escurece = (c, f) => c.map((v) => Math.trunc(v * f));
 const matiz = (h) => [0, 8, 4].map((n) => { const k = (n + h * 12) % 12; return Math.round(255 * (1 - Math.max(0, Math.min(k - 3, 9 - k, 1)))); }); // arco-íris (HSL, s=1, l=.5)
 const sorteio = (lista, evitar) => { let c; do { c = lista[Math.floor(Math.random() * lista.length)]; } while (lista.length > 1 && c === evitar); return c; };
+
+// ---- gama do LED (fidelidade da prévia ao teclado real) ----
+// LUT lida do firmware V3.0.0 (capturas/F99Pro_firmware_V3.0.0.bin @0xc480): índice 6 bits -> PWM 8 bits (~gama 1.74).
+// O teclado aplica isto antes do PWM; replicamos aqui. Como o monitor já tem a própria gama (~2.2), compensamos
+// (expoente líquido ~0.79). Aplicada a cada canal de cor (--c) e ao brilho (--a), que se multiplicam na tela —
+// como gamaFiel é ~potência, gamaFiel(cor)·gamaFiel(brilho) ≈ gamaFiel(cor·brilho) = a luz real do LED.
+const GAMA_FW = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 42, 45, 49, 53, 57, 61, 65, 69, 73, 77, 81, 85, 89, 94, 99, 104, 109, 114, 119, 124, 129, 134, 140, 146, 152, 158, 164, 170, 176, 182, 188, 194, 200, 206, 213, 220, 227, 234, 241, 248, 255];
+const GAMA_MONITOR = 2.2;  // ajuste fino aqui se a prévia não bater com o teclado real
+function gamaFiel(x) {
+  if (!(x > 0)) return 0;   // cobre x<=0 e NaN (canal/brilho indefinido)
+  if (x >= 1) return 1;
+  const p = x * 63, i = p | 0, f = p - i;
+  const led = (GAMA_FW[i] + (GAMA_FW[i + 1] - GAMA_FW[i]) * f) / 255;  // curva do firmware (interpolada p/ suavizar)
+  return Math.pow(led, 1 / GAMA_MONITOR);                              // desfaz a gama do monitor
+}
+const corFiel = (c) => `rgb(${c.map((v) => Math.round(255 * gamaFiel(v / 255))).join(" ")})`;
 
 let cena = null;      // teclas e unidades montadas uma vez
 let anima = null;     // estado do efeito em andamento
@@ -307,7 +329,7 @@ function pintarPrevia() {
   const f = p ? fxDe(p.efeito) : null;
   if (!cena) montarCena();
   if (!f) { anima = null; return; }
-  const chave = `${p.efeito}|${p.colorido}|${p.cor}`;
+  const chave = `${p.efeito}|${p.colorido}|${p.cor}|${p.efeito === 21 ? JSON.stringify(teclado.por_tecla || {}) : ""}`;
   if (!anima || anima.chave !== chave) {
     anima = prepararEfeito(f, p);
     anima.chave = chave;
@@ -359,8 +381,8 @@ function quadro(agora) {
       cor = a.multi ? matiz(giro) : mistura(escurece(a.c, 0.12), a.c, 0.5 + 0.5 * Math.cos(giro * 2 * Math.PI));
       alfa = 200;
     } else { cor = a.cor[i]; alfa = a.alfa[i]; }
-    k.el.style.setProperty("--c", `rgb(${cor[0]} ${cor[1]} ${cor[2]})`);
-    k.el.style.setProperty("--a", (Math.min(1, alfa / 200) * luz).toFixed(3));
+    k.el.style.setProperty("--c", corFiel(cor));
+    k.el.style.setProperty("--a", gamaFiel(Math.min(1, alfa / 200) * luz).toFixed(3));
   });
 }
 requestAnimationFrame(quadro);
@@ -377,38 +399,34 @@ function desenharLuz() {
     b.addEventListener("click", () => { grupo = id; if (id !== "meus") appSel = null; desenharLuz(); pintarPrevia(); });
     return b;
   }));
-  const cartoes = FX.filter((f) => f[1] === grupo).map((f) => {
+  const fichas = FX.filter((f) => f[1] === grupo).map((f) => {
     const b = document.createElement("button");
-    b.className = "cartao-efeito"; b.setAttribute("aria-pressed", String(f[0] === previa.efeito));
-    b.innerHTML = `<span class="tira" style="background:${STRIP[f[6]]}"></span><b>${EFEITOS_PT[f[2]] || f[2]}</b><span class="pequeno">${f[2].replace(/_/g, " ")}</span>`;
+    b.type = "button"; b.className = "ef"; b.setAttribute("aria-pressed", String(!appSel && f[0] === previa.efeito));
+    b.innerHTML = `<i style="background:${STRIP[f[6]]}"></i>${EFEITOS_PT[f[2]] || f[2]}`;
+    b.title = f[7];
     b.addEventListener("click", () => escolherEfeito(f[0]));
     return b;
   });
-  if (grupo === "meus") FX_APP.forEach(([id, nome, , tira]) => {
+  if (grupo === "meus") FX_APP.forEach(([id, nome, desc, tira]) => {
     const b = document.createElement("button");
     const ligado = teclado.efeito_app && teclado.efeito_app.nome === id;
-    b.className = "cartao-efeito"; b.setAttribute("aria-pressed", String(appSel === id));
-    b.innerHTML = `<span class="tira" style="background:${tira}"></span><b>${nome}</b>` +
-      (ligado ? '<span class="ligado">● ligado no teclado</span>' : '<span class="pequeno">efeito do app</span>');
+    b.type = "button"; b.className = "ef"; b.setAttribute("aria-pressed", String(appSel === id));
+    b.innerHTML = `<i style="background:${tira}"></i>${nome}, com o app` + (ligado ? ' <span class="marca-ligado">ligado</span>' : "");
+    b.title = desc;
     b.addEventListener("click", () => abrirApp(id));
-    cartoes.push(b);
+    fichas.push(b);
   });
-  EM_BREVE.filter(([g]) => g === grupo).forEach(([, nome, nota]) => {
-    const b = document.createElement("button");
-    b.className = "cartao-efeito"; b.disabled = true;
-    b.innerHTML = `<span class="tira" style="background:#C6CAC6"></span><b>${nome}</b><span class="pequeno">${nota}</span>`;
-    cartoes.push(b);
-  });
-  $("t-efeitos").replaceChildren(...cartoes);
+  $("t-efeitos").replaceChildren(...fichas);
 
-  $("t-ef-nome").textContent = atual ? (EFEITOS_PT[atual[2]] || atual[2]) : "—";
-  $("t-ef-orig").textContent = atual ? atual[2].replace(/_/g, " ") : "";
-  $("t-ef-desc").textContent = atual ? atual[7] : "";
+  const app = appSel && FX_APP.find((f) => f[0] === appSel);
+  $("t-ef-nome").textContent = app ? app[1] : atual ? (EFEITOS_PT[atual[2]] || atual[2]) : teclado.efeito_nome === "OFF" ? EFEITOS_PT.OFF : "—";
+  $("t-ef-orig").textContent = atual ? `No software oficial: ${atual[2].replace(/_/g, " ")}` : "";
+  $("t-ef-desc").textContent = app ? "efeito do app, ajuste ao lado." : atual ? atual[7] : teclado.efeito_nome === "OFF" ? "luz apagada. Escolha um efeito para acender." : "";
   const passos = (alvo, chave, rotulo) => $(alvo).replaceChildren(...[0, 1, 2, 3, 4].map((v) => {
     const b = document.createElement("button");
     b.type = "button"; b.textContent = v; b.setAttribute("role", "radio");
     b.setAttribute("aria-checked", String(previa[chave] === v)); b.setAttribute("aria-label", `${rotulo} ${v}`);
-    b.addEventListener("click", () => { previa[chave] = v; atualizarLuz(); });
+    b.addEventListener("click", () => { previa[chave] = v; atualizarLuz(); aplicarLuz(); });
     return b;
   }));
   passos("t-brilho", "brilho", "Brilho");
@@ -416,27 +434,26 @@ function desenharLuz() {
   // controles que o efeito não aceita ficam invisíveis mas ocupam o espaço: a tela não muda de tamanho
   const mostrar = (id, sim) => { const e = $(id); e.classList.toggle("oculto", !sim); e.inert = !sim; };
   mostrar("t-c-brilho", atual && atual[0] !== 21);
-  $("t-pintar").classList.toggle("oculto", !(atual && atual[0] === 21));
+  $("t-pintar").classList.toggle("oculto", !(atual && atual[0] === 21) || !!appSel);
   mostrar("t-c-vel", atual && atual[3]);
   mostrar("t-c-cor", atual && atual[5]);
   mostrar("t-c-colorido", atual && atual[4]);
   $("t-colorido").checked = previa.colorido;
   $("t-paleta").replaceChildren(...PALETA.map((hex) => {
     const b = document.createElement("button");
-    b.type = "button"; b.className = "amostra"; b.style.background = `#${hex}`; b.setAttribute("aria-label", `Cor #${hex}`);
+    b.type = "button"; b.className = "cor"; b.style.background = `#${hex}`; b.setAttribute("aria-label", `Cor #${hex}`);
     b.setAttribute("aria-pressed", String(!previa.colorido && previa.cor === hex));
-    b.addEventListener("click", () => { previa.cor = hex; previa.colorido = false; atualizarLuz(); });
+    b.addEventListener("click", () => { previa.cor = hex; previa.colorido = false; atualizarLuz(); aplicarLuz(); });
     return b;
   }), (() => {
     const inp = document.createElement("input");
     inp.type = "color"; inp.value = `#${previa.cor || "FFFFFF"}`; inp.setAttribute("aria-label", "Outra cor");
+    // arrastando: só a prévia; ao soltar a escolha, grava
     inp.addEventListener("input", () => { previa.cor = inp.value.slice(1).toUpperCase(); previa.colorido = false; atualizarLuz(false); });
+    inp.addEventListener("change", () => { previa.cor = inp.value.slice(1).toUpperCase(); previa.colorido = false; aplicarLuz(); });
     return inp;
   })());
-  const mudou = !mesmo(previa, doTeclado(teclado));
-  // com um efeito do app ligado, "Gravar" também serve para voltar a um efeito do próprio teclado
-  $("t-gravar").disabled = (!mudou && !teclado.efeito_app) || gravandoT;
-  $("t-desfazer").disabled = !mudou || gravandoT;
+  estadoDesfazer();
   desenharApp();
 }
 
@@ -472,16 +489,17 @@ function desenharApp() {
   }));
   seg("a-modo", f[4], "modo");
   seg("a-sens", [1, 2, 3, 4, 5].map((n) => [n, String(n)]), "sensibilidade");
+  $("a-modo").classList.add("segmentos");
   $("a-colorido").checked = !appOpcoes.cor;
   $("a-paleta").replaceChildren(...PALETA.map((hex) => {
     const b = document.createElement("button");
-    b.type = "button"; b.className = "amostra"; b.style.background = `#${hex}`; b.setAttribute("aria-label", `Cor #${hex}`);
+    b.type = "button"; b.className = "cor"; b.style.background = `#${hex}`; b.setAttribute("aria-label", `Cor #${hex}`);
     b.setAttribute("aria-pressed", String(appOpcoes.cor === hex));
     b.addEventListener("click", () => { appOpcoes.cor = hex; desenharApp(); });
     return b;
   }));
   const mudou = !ligado || JSON.stringify(e.opcoes) !== JSON.stringify(appOpcoes);
-  $("a-situacao").textContent = !ligado ? "Desligado. Escolha e clique em Ligar; a prévia acima já segue o som."
+  $("a-situacao").textContent = !ligado ? "Desligado. Escolha e clique em Ligar no teclado; a prévia acima já segue o som."
     : e.situacao === "ligado" ? "Ligado no teclado." : `Esperando o teclado${e.erro ? `: ${e.erro}` : "…"}`;
   $("a-ligar").textContent = ligado ? "Aplicar mudanças" : "Ligar no teclado";
   $("a-ligar").disabled = !mudou;
@@ -497,7 +515,7 @@ $("a-ligar").addEventListener("click", async () => {
   let r;
   try { r = await window.pywebview.api.efeito_app_ligar(appSel, { ...appOpcoes }); } catch (err) { r = { ok: false, erro: String(err) }; }
   if (!r || !r.ok) { $("a-erro").textContent = `Não ligou: ${(r && r.erro) || "erro desconhecido"}`; return; }
-  chipT("Efeito do app ligado ✓", "ok");
+  chipT("Efeito do app ligado", "ok");
   await atualizarTela();
   desenharLuz();
 });
@@ -506,7 +524,7 @@ $("a-desligar").addEventListener("click", async () => {
   chipT("Voltando ao efeito do teclado…", "trabalhando");
   let r;
   try { r = await window.pywebview.api.efeito_app_desligar(); } catch (err) { r = { ok: false, erro: String(err) }; }
-  chipT(r && r.ok ? "Efeito do app desligado ✓" : "Não desligou", r && r.ok ? "ok" : "falha");
+  chipT(r && r.ok ? "Efeito do app desligado" : "Não desligou", r && r.ok ? "ok" : "falha");
   if (!r || !r.ok) $("a-erro").textContent = (r && r.erro) || "erro desconhecido";
   await atualizarTela();
   desenharLuz();
@@ -525,7 +543,7 @@ setInterval(async () => {
     cena.teclas.forEach((k) => {
       const h = acesas[k.nome];
       const [r, g, b] = h ? hexRgb(h) : [0, 0, 0];
-      k.el.style.setProperty("--c", `rgb(${r} ${g} ${b})`);
+      k.el.style.setProperty("--c", corFiel([r, g, b]));
       k.el.style.setProperty("--a", h ? "1" : "0");
     });
   } catch (err) { /* a ponte ainda não está pronta */ }
@@ -534,11 +552,36 @@ setInterval(async () => {
 
 function atualizarLuz(redesenhar = true) {
   if (redesenhar) desenharLuz();
-  else {
-    const mudou = !mesmo(previa, doTeclado(teclado));
-    $("t-gravar").disabled = (!mudou && !teclado.efeito_app) || gravandoT;  // mesma regra de desenharLuz
-    $("t-desfazer").disabled = !mudou || gravandoT;
+  else estadoDesfazer();
+  pintarPrevia();
+}
+
+// ---------- gravar na hora (uma gravação por vez; cliques seguidos viram uma gravação só, a do último) ----------
+let desfazerLuz = null;   // como a luz estava antes desta série de mudanças
+let pendenteLuz = false;
+function estadoDesfazer() {
+  $("t-desfazer").disabled = !desfazerLuz || !previa || mesmo(desfazerLuz, previa);
+}
+function aplicarLuz() {
+  if (!previa) return;
+  if (!desfazerLuz && teclado.efeito && !teclado.efeito_app) desfazerLuz = doTeclado(teclado);
+  pendenteLuz = true;
+  if (!gravandoT && !enviandoLuz) enviarLuz();
+}
+let enviandoLuz = false;  // um laço de envio por vez
+async function enviarLuz() {
+  enviandoLuz = true;
+  while (pendenteLuz && previa) {
+    pendenteLuz = false;
+    const p = { ...previa };
+    if (mesmo(p, doTeclado(teclado)) && !teclado.efeito_app) continue;
+    $("t-erro").textContent = "";
+    const ok = await gravarT(() => (p.efeito === 21 ? window.pywebview.api.teclado_por_tecla(null)
+      : window.pywebview.api.teclado_luz(p.efeito, p.brilho, p.velocidade, p.colorido, p.cor)));
+    if (!ok) { pendenteLuz = false; previa = doTeclado(teclado); grupo = null; break; }  // a tela volta ao que está no teclado
   }
+  enviandoLuz = false;
+  if (previa) desenharLuz();
   pintarPrevia();
 }
 
@@ -549,31 +592,45 @@ function escolherEfeito(hw) {
   previa = { efeito: hw, brilho: e.brilho ?? previa.brilho, velocidade: e.velocidade ?? previa.velocidade,
     colorido: !!e.colorido, cor: e.cor || previa.cor };
   atualizarLuz();
+  aplicarLuz();
 }
 
-$("t-colorido").addEventListener("change", () => { previa.colorido = $("t-colorido").checked; atualizarLuz(); });
-$("t-desfazer").addEventListener("click", () => { previa = doTeclado(teclado); grupo = null; atualizarLuz(); });
-$("t-gravar").addEventListener("click", async () => {
-  $("t-erro").textContent = "";
-  const p = { ...previa };
-  const r = await gravarT(() => (p.efeito === 21 ? window.pywebview.api.teclado_por_tecla(null)
-    : window.pywebview.api.teclado_luz(p.efeito, p.brilho, p.velocidade, p.colorido, p.cor)));
-  if (r) previa = null; // recomeça do que o teclado confirmou
+$("t-colorido").addEventListener("change", () => { if (!previa) return; previa.colorido = $("t-colorido").checked; atualizarLuz(); aplicarLuz(); });
+$("t-desfazer").addEventListener("click", () => {
+  if (!desfazerLuz) return;
+  appSel = null;
+  previa = { ...desfazerLuz };
+  desfazerLuz = null;
+  grupo = null;
+  atualizarLuz();
+  pendenteLuz = true;
+  if (!gravandoT && !enviandoLuz) enviarLuz();
 });
 
+// luz escolhida enquanto sono/debounce gravava: envia agora (o laço da própria luz já cuida da fila dele)
+function luzQueEsperou() { if (pendenteLuz && !enviandoLuz) setTimeout(enviarLuz); }
 async function gravarT(chamada) {
-  if (gravandoT) return false;
+  if (gravandoT) {
+    chipT("Espere a gravação anterior terminar", "falha");
+    desenharGeral(teclado);  // a aba Geral volta a mostrar o que está no teclado
+    return false;
+  }
   gravandoT = true;
   chipT("Gravando no teclado…", "trabalhando");
-  $("t-gravar").disabled = true;
   let r;
   try { r = await chamada(); } catch (e) { r = { ok: false, erro: String(e) }; }
+  if (r && r.ok) {
+    chipT("Gravado no teclado", "ok");
+    await atualizarTela();  // ainda ocupado: cliques durante a releitura entram na fila da luz
+    gravandoT = false;
+    luzQueEsperou();
+    return true;
+  }
   gravandoT = false;
-  if (r && r.ok) { chipT("Gravado ✓", "ok"); await atualizarTela(); return true; }
+  luzQueEsperou();
   chipT("Não gravou", "falha");
   $("t-erro").textContent = `Não deu para gravar: ${(r && r.erro) || "erro desconhecido"}`;
-  $("t-aviso2").textContent = $("t-erro").textContent;
-  atualizarLuz();
+  if ($("teclado").dataset.aba !== "luz") $("t-aviso2").textContent = $("t-erro").textContent;
   return false;
 }
 
@@ -582,7 +639,7 @@ function desenharGeral(t) {
   const sel = $("t-sono");
   if (!sel.options.length) {
     SONOS_T.forEach((n) => sel.add(new Option(n === 1 ? "1 minuto" : `${String(n).replace(".", ",")} minutos`, n)));
-    sel.addEventListener("change", () => gravarT(() => window.pywebview.api.teclado_sono(Number(sel.value))));
+    sel.addEventListener("change", () => { sel.blur(); gravarT(() => window.pywebview.api.teclado_sono(Number(sel.value))); });
   }
   if (document.activeElement !== sel && t.sono_min) sel.value = String(t.sono_min);
   $("t-debounce").replaceChildren(...[1, 2, 3, 4].map((n) => {
@@ -597,28 +654,33 @@ function desenharGeral(t) {
 }
 
 // ---------- estado ----------
+let ultimoLidoT = "";
 function mostrarTeclado(t) {
   teclado = t;
   conexao("t", t);
   bateria("t", t.bateria);
-  const nome = EFEITOS_PT[t.efeito_nome] || t.efeito_nome || "—";
-  $("t-resumo").textContent = t.efeito_nome ? `${nome} · brilho ${t.brilho}` : "—";
-  $("t-sub").textContent = (NOMES_CONEXAO[t.conexao] || "Desconectado") +
-    (t.conectado ? `. Firmware ${t.firmware}.` : " — mostrando o último estado lido.");
   if (!gravandoT && !$("t-chip").textContent && t.lido_em) chipT(`Lido às ${hora(t.lido_em)}`);
   iluminarTeclado(t);
-  if (t.efeito && fxDe(t.efeito)) {
-    if (!previa) {
-      previa = doTeclado(t); grupo = null;
-      if (t.efeito_app) { grupo = "meus"; appSel = t.efeito_app.nome; appOpcoes = { ...appOpcoes, ...t.efeito_app.opcoes }; }
+  if (t.efeito != null && (fxDe(t.efeito) || t.efeito_nome === "OFF")) {
+    // a luz mudou fora desta tela (bandeja, cena, início): a tela passa a mostrar o que está no teclado
+    const lido = JSON.stringify(doTeclado(t));
+    if (!previa || (lido !== ultimoLidoT && !gravandoT && !pendenteLuz)) {
+      const primeira = !previa;
+      if (!primeira) desfazerLuz = null;  // mudou por fora (bandeja, cena): o Desfazer antigo voltaria a outro estado
+      previa = doTeclado(t);
+      if (primeira) {
+        grupo = null;
+        if (t.efeito_app) { grupo = "meus"; appSel = t.efeito_app.nome; appOpcoes = { ...appOpcoes, ...t.efeito_app.opcoes }; }
+      }
       desenharLuz(); pintarPrevia();
     }
     else atualizarLuz(false); // não redesenha a cada 2 s (fecharia o seletor de cor aberto)
+    ultimoLidoT = lido;
   }
   const app = JSON.stringify(t.efeito_app || null);  // efeito do app ligou/desligou/mudou de situação
   if (app !== ultimoApp) { ultimoApp = app; if (previa) desenharLuz(); pintarPrevia(); }
   desenharGeral(t);
 }
 
-desenharTeclado($("teclado-grande"), 37);
+desenharTeclado($("teclado-grande"), 33);
 todos("#teclado-grande .tecla").forEach((s) => s.classList.add("luz"));

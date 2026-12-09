@@ -76,7 +76,7 @@ def descrever_botao(b):
     if tipo == 0x10:
         return f"clique {CLIQUES.get(p1, hex(p1))}"
     if tipo == 0x30:
-        return f"disparo rápido ({p1})"
+        return f"disparo rápido (intervalo {p1}, {p2 or 'sem parar'} vez(es))"
     if tipo == 0x40:
         return "ciclo de DPI" if p1 == 1 else f"sensibilidade ({p1})"
     if tipo == 0x60:
@@ -86,7 +86,8 @@ def descrever_botao(b):
     if tipo == 0x80:
         return f"multimídia 0x{p1 | p2 << 8:04x}"
     if tipo == 0x90:
-        return f"macro ({p1}, {p2})"
+        modo = next((k for k, v in MODOS_MACRO.items() if v == p1 >> 4), hex(p1 >> 4))
+        return f"macro do botão {p1 & 0x0F} ({modo}" + (f", {p2} vez(es))" if modo == "vezes" else ")")
     return f"desconhecido {b.hex()}"
 
 
@@ -102,6 +103,46 @@ def botao_midia(codigo_consumer):
 BOTAO_DESATIVADO = b"\x60\x00\x00"
 BOTAO_CICLO_DPI = b"\x40\x01\x00"
 
+
+def botao_disparo(intervalo, vezes):
+    """Disparo rápido `30 INTERVALO VEZES` (vezes 0 = sem parar; o Triple Fire do software = 50, 3)."""
+    if not 5 <= intervalo <= 255 or not 0 <= vezes <= 255:
+        raise ValueError("disparo: intervalo 5..255 e vezes 0..255")
+    return bytes([0x30, intervalo, vezes])
+
+
+# Macro: cada botão guarda a sua (o número da macro é o índice do botão na tabela). Botão `90 (MODO<<4|IDX) VEZES`;
+# conteúdo no cmd 0x08 em pedaços: `08 00 (PEDAÇO<<4|TOTAL) TAM | IDX evento... | CK`, evento = FLAG ESPERA(LE) TECLA.
+MODOS_MACRO = {"segurar": 1, "vezes": 2, "ate_apertar": 4}  # até soltar o botão / N vezes / até apertar de novo
+MACRO_MAX_EVENTOS = 30
+MACRO_PEDACO = 27  # bytes de dados por pacote (o que o software usa)
+
+
+def botao_macro(indice, modo="vezes", vezes=1):
+    if modo not in MODOS_MACRO:
+        raise ValueError(f"modo de macro desconhecido: {modo}")
+    if modo == "vezes" and not 1 <= vezes <= 255:
+        raise ValueError("a macro repete de 1 a 255 vezes")
+    return bytes([0x90, MODOS_MACRO[modo] << 4 | indice, vezes if modo == "vezes" else 0])
+
+
+def montar_macro(indice, eventos):
+    """Pacotes 0x08 da macro do botão `indice`. eventos = [(solta, espera_ms, tecla_hid), ...]."""
+    if not 1 <= len(eventos) <= MACRO_MAX_EVENTOS:
+        raise ValueError(f"a macro tem de 1 a {MACRO_MAX_EVENTOS} eventos")
+    dados = bytearray([indice])
+    for solta, ms, tecla in eventos:
+        if not 0x04 <= int(tecla) <= 0xE7 or not 0 <= int(ms) <= 0xFFFF:
+            raise ValueError(f"evento de macro inválido: {solta, ms, tecla}")
+        dados += bytes([0xB0 if solta else 0x30, int(ms) & 0xFF, int(ms) >> 8, int(tecla)])
+    pedacos = [dados[i:i + MACRO_PEDACO] for i in range(0, len(dados), MACRO_PEDACO)]
+    pacotes = []
+    for i, d in enumerate(pedacos):
+        p = bytearray(pacote(0x08, len(d), bytes(d)))
+        p[2] = i << 4 | len(pedacos)
+        pacotes.append(bytes(p))
+    return pacotes
+
 # Funções que já se sabe gravar. Cliques: máscara do botão (tipo 0x10). Mídia e atalhos: códigos "consumer" HID
 # (tipo 0x80); Volume + (0xE9) e Brilho + (0x6F) confirmados pelo usuário, os outros são os códigos padrão do HID.
 FUNCOES_CLIQUE = {"esquerdo": 0x01, "direito": 0x02, "meio": 0x04, "voltar": 0x08, "avancar": 0x10}
@@ -111,8 +152,10 @@ FUNCOES_ATALHO = {"brilho_mais": 0x6F, "brilho_menos": 0x70, "calculadora": 0x19
                   "email": 0x18A, "navegador": 0x196}
 
 
-def montar_funcao(tipo, valor=None, modificadores=0):
-    """Função de botão (3 bytes) a partir de uma descrição simples, usada pelo app."""
+def montar_funcao(tipo, valor=None, modificadores=0, vezes=0):
+    """Função de botão (3 bytes) a partir de uma descrição simples, usada pelo app (macro: ver Mouse.gravar_macro)."""
+    if tipo == "disparo":
+        return botao_disparo(int(valor), int(vezes))
     if tipo == "clique":
         return bytes([0x10, FUNCOES_CLIQUE[valor], 0x00])
     if tipo == "midia":
@@ -150,9 +193,10 @@ def ler_funcao(b):
     if tipo == 0x60:
         return {"tipo": "desativar"}
     if tipo == 0x90:
-        return {"tipo": "macro", "bytes": b.hex()}
+        modo = next((k for k, v in MODOS_MACRO.items() if v == p1 >> 4), None)
+        return {"tipo": "macro", "modo": modo, "vezes": p2, "macro": p1 & 0x0F} if modo else {"tipo": "outro", "bytes": b.hex()}
     if tipo == 0x30:
-        return {"tipo": "disparo", "bytes": b.hex()}
+        return {"tipo": "disparo", "intervalo": p1, "vezes": p2}
     return {"tipo": "outro", "bytes": b.hex()}
 
 
@@ -320,12 +364,26 @@ class Mouse:
 
     def gravar_botao(self, indice, funcao):
         """funcao = 3 bytes (TIPO P1 P2), ex.: botao_tecla(0x05), BOTAO_DESATIVADO ou BOTOES_PADRAO[i]."""
+        if not 0 <= indice < len(BOTOES_PADRAO):
+            raise ValueError(f"botão inexistente: {indice}")
         if indice == BOTAO_TRAVADO:
             raise ValueError("o clique esquerdo é travado (igual ao software oficial)")
         botoes = self.botoes()
         botoes[indice] = bytes(funcao)
         self.escrever(pacote(0x09, 0x0F, b"".join(botoes)))  # 0x0f é o que o software usa
         self._conferir(self.botoes()[indice] == bytes(funcao), f"botão {indice}")
+
+    def gravar_macro(self, indice, eventos, modo="vezes", vezes=1):
+        """Grava a macro do botão `indice` (conteúdo 0x08, conferido pelo eco; o mouse não devolve a macro) e aponta
+        o botão para ela, como o software oficial."""
+        if not 0 <= indice < len(BOTOES_PADRAO) or indice == BOTAO_TRAVADO:
+            raise ValueError(f"botão inválido para macro: {indice}")
+        botao = botao_macro(indice, modo, vezes)
+        # shortcut: conteúdo vai antes do ponteiro; uma falha no meio pode deixar o mouse com a macro nova e a cópia
+        # do app com a antiga (a tela mostra "Não gravou" e o usuário regrava). Se incomodar, guardar como "pendente".
+        for p in montar_macro(indice, eventos):
+            self.escrever(p)
+        self.gravar_botao(indice, botao)
 
     def gravar_cor(self, nivel, rgb):
         """Cor do LED do nível de DPI `nivel` (cmd 0x04)."""

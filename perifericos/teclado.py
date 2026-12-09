@@ -18,7 +18,7 @@ from pathlib import Path
 
 import hid
 
-from . import ErroPeriferico, NaoEncontrado, RespostaInvalida, SemResposta
+from . import ErroPeriferico, NaoEncontrado, NaoSuportado, RespostaInvalida, SemResposta
 
 VID_CABO, PID_CABO = 0x258A, 0x010C
 CAMINHOS_SEM_FIO = (  # mesma coleção 0xFF02 de 20 bytes nos três
@@ -227,12 +227,16 @@ class Teclado:
                 if d["usage_page"] != 0xFF02:
                     continue
                 dev = hid.device()
-                dev.open_path(d["path"])
+                try:
+                    dev.open_path(d["path"])
+                except OSError as e:  # caminho bloqueado: tenta o próximo
+                    erros.append(f"{conexao}: {e}")
+                    continue
                 t = TecladoSemFio(dev, conexao)
                 try:
                     t.acordar()
                     return t
-                except SemResposta as e:
+                except (ErroPeriferico, OSError) as e:
                     erros.append(str(e))
                     dev.close()
         raise NaoEncontrado("Aula F99 Pro não encontrado (cabo, dongle ou Bluetooth). " + " / ".join(erros))
@@ -330,18 +334,50 @@ class Teclado:
         return relido
 
 
+# Pausas do cabo, medidas no software oficial (capturas/teclado_efeito.pcap, teclado_cor.pcap, teclado_selfdefine.pcap):
+# pedido → resposta ~34 ms; resposta → gravar ~95 ms; gravar bloco → próximo ~165 ms. Comandos colados fazem o
+# teclado parar de responder enquanto grava na flash, e o Windows o derruba e reconecta (erro 0x48F, 2026-12-09).
+PAUSA_RESPOSTA = 0.035
+PAUSA_DEPOIS_DE_LER = 0.1
+PAUSA_DEPOIS_DE_GRAVAR = 0.2      # bloco de 128 bytes (0x04)
+PAUSA_DEPOIS_DE_GRAVAR_GRANDE = 0.4  # cores, teclas, macros, por tecla (até 512 bytes)
+
+
 class TecladoCabo(Teclado):
     conexao = "cabo"
+
+    def __init__(self, dev):
+        super().__init__(dev)
+        self._livre_em = 0.0  # antes disso o teclado ainda pode estar gravando: não mandar nada
 
     def _pedir(self, cabecalho, dados=b""):
         p = bytearray(TAMANHO_CABO)
         p[0:8] = cabecalho
         p[8:8 + len(dados)] = dados
-        if self.dev.send_feature_report(bytes(p)) < 0:
-            raise SemResposta(f"falha ao enviar: {self.dev.error()}")
+        espera = self._livre_em - time.monotonic()
+        if espera > 0:
+            time.sleep(espera)
+        cmd = cabecalho[1]
+        try:
+            if self.dev.send_feature_report(bytes(p)) < 0:
+                raise SemResposta(f"falha ao enviar: {self.dev.error()}")
+        finally:
+            if cmd & 0x80:  # leitura: a resposta vem depois de PAUSA_RESPOSTA
+                self._livre_em = time.monotonic() + PAUSA_RESPOSTA
+            elif cmd == 0x08:  # quadro ao vivo: não grava na flash (o software manda ~20/s)
+                self._livre_em = time.monotonic()
+            else:
+                self._livre_em = time.monotonic() + (PAUSA_DEPOIS_DE_GRAVAR if len(dados) <= 128
+                                                     else PAUSA_DEPOIS_DE_GRAVAR_GRANDE)
 
     def _resposta(self, cmd):
-        r = bytes(self.dev.get_feature_report(REPORT_ID, TAMANHO_CABO))
+        espera = self._livre_em - time.monotonic()
+        if espera > 0:
+            time.sleep(espera)
+        try:
+            r = bytes(self.dev.get_feature_report(REPORT_ID, TAMANHO_CABO))
+        finally:
+            self._livre_em = time.monotonic() + PAUSA_DEPOIS_DE_LER
         if len(r) < 8 or r[0] != REPORT_ID or r[1] != cmd:
             raise RespostaInvalida(f"resposta inesperada ao comando 0x{cmd:02x}: {r[:16].hex(' ')}")
         return r[8:]
@@ -483,8 +519,8 @@ class TecladoSemFio(Teclado):
         return self._pedir_varios(0x49)  # 35 pacotes = 490 bytes (testado no receptor em 2026-11-01)
 
     def _quadro_ao_vivo(self, quadro):  # capturas/teclado_musica_dongle.pcap
-        if self.conexao == "bluetooth":
-            raise ErroPeriferico("a cor ao vivo não funciona pelo Bluetooth (os pacotes se perdem); use o cabo ou o receptor")
+        if self.conexao.startswith("bluetooth"):
+            raise NaoSuportado("a cor ao vivo não funciona pelo Bluetooth (os pacotes se perdem); use o cabo ou o receptor")
         grupos = {}
         for i in range(126):
             rgb = quadro[3 * i:3 * i + 3]

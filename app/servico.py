@@ -8,107 +8,34 @@ Gravações (fase 2): `executar()` põe a operação na mesma fila e espera o re
 responde pelo dongle, o estado ganha `esperando_mouse` para a interface pedir "mexa o mouse".
 """
 import json
-import os
 import queue
 import threading
 import time
-from pathlib import Path
 
 import hid
 
-from perifericos import ErroPeriferico, SemResposta, mouse as _m, teclado as _t
+from perifericos import ErroPeriferico, NaoSuportado, SemResposta, mouse as _m, teclado as _t
 from perifericos.mouse import ESPERA_MAX, Mouse, ler_funcao
-from perifericos.teclado import (COLORIDO, EFEITOS, IDX_DEBOUNCE, IDX_EFEITO, IDX_SONO, Teclado, cor_do_efeito,
-                                 cores_atuais)
+from perifericos.teclado import COLORIDO, EFEITOS, IDX_DEBOUNCE, IDX_EFEITO, IDX_SONO, Teclado, cor_do_efeito
 
+from .dados import (PASTA_DADOS, cores_por_tecla, cores_teclado, gravar_atomico, guardar_cores_teclado,
+                    macros_guardadas, macros_mouse, teclas_trocadas)
 from .efeitos import EFEITOS as EFEITOS_APP
 
 INTERVALO = 60          # segundos entre leituras automáticas
+def faixa_luz(valor, padrao=None):
+    """Brilho/velocidade valem 0..4. Efeito nunca ajustado guarda o valor de fábrica (brilho 9): gravar isso de volta
+    apaga ou embaralha a luz, então fora da faixa vira `padrao` (None = a tela mantém o valor atual)."""
+    return valor if 0 <= valor <= 4 else padrao
+
+
 QUADROS_POR_S = 20      # cor ao vivo (efeitos do app); o software oficial manda ~20 quadros/s pelo cabo
 REABRIR_VIVO = 2        # efeito do app ligado sem teclado: tenta de novo a cada tantos segundos
 PULSO = 3               # segundos entre conferências de aparelho conectado/desconectado
 REPETIR_MOUSE = 5       # mouse parado/dormindo: tenta de novo a cada tantos segundos
 REPETIR_TECLADO = 15    # teclado dormindo: idem
 ESPERA_MOUSE = 2.5      # no app não esperamos 12 s o usuário mexer o mouse
-PASTA_DADOS = Path(os.environ.get("APPDATA", Path.home())) / "GerenciadorPerifericos"
 ARQUIVO_ESTADO = PASTA_DADOS / "estado.json"
-# Cópia das cores dos efeitos do teclado (o teclado não as devolve). Na primeira vez, importa as do software oficial.
-ARQUIVO_CORES = PASTA_DADOS / "teclado_cores.bin"
-
-
-def cores_teclado():
-    try:
-        dados = ARQUIVO_CORES.read_bytes()
-        if len(dados) == 512:
-            return dados
-    except OSError:
-        pass
-    dados = cores_atuais()
-    guardar_cores_teclado(dados)
-    return dados
-
-
-# Luz por tecla: o teclado não devolve as cores, então o app guarda a própria cópia {tecla: "RRGGBB"}.
-# Padrão = o desenho que estava no teclado do usuário (capturas/teclado_selfdefine_dongle.pcap).
-ARQUIVO_POR_TECLA = PASTA_DADOS / "teclado_por_tecla.json"
-POR_TECLA_PADRAO = {**{k: "FFFFFF" for k in ("q", "w", "e", "r", "a", "s", "d", "f", "left", "up", "down", "right")},
-                    "f1": "00FF00"}
-
-
-def cores_por_tecla():
-    try:
-        dados = json.loads(ARQUIVO_POR_TECLA.read_text(encoding="utf-8"))
-        if isinstance(dados, dict):
-            return dados
-    except (OSError, ValueError):
-        pass
-    return dict(POR_TECLA_PADRAO)
-
-
-def guardar_cores_por_tecla(cores):
-    PASTA_DADOS.mkdir(parents=True, exist_ok=True)
-    ARQUIVO_POR_TECLA.write_text(json.dumps(cores, ensure_ascii=False, indent=1), encoding="utf-8")
-
-
-# Teclas trocadas: o teclado não devolve a tabela, então o app guarda {tecla: função} (vazio = tudo padrão).
-ARQUIVO_TECLAS = PASTA_DADOS / "teclado_teclas.json"
-
-
-def teclas_trocadas():
-    try:
-        dados = json.loads(ARQUIVO_TECLAS.read_text(encoding="utf-8"))
-        return dados if isinstance(dados, dict) else {}
-    except (OSError, ValueError):
-        return {}
-
-
-def guardar_teclas_trocadas(trocas):
-    PASTA_DADOS.mkdir(parents=True, exist_ok=True)
-    ARQUIVO_TECLAS.write_text(json.dumps(trocas, ensure_ascii=False, indent=1), encoding="utf-8")
-
-
-# Macros do teclado: o aparelho não devolve, então o app guarda a lista [{"nome", "eventos": [[solta, ms, tecla], ...]}].
-# A posição na lista é o número da macro que a tecla aponta (`03 01 01 IDX`).
-ARQUIVO_MACROS = PASTA_DADOS / "teclado_macros.json"
-
-
-def macros_guardadas():
-    try:
-        dados = json.loads(ARQUIVO_MACROS.read_text(encoding="utf-8"))
-        return dados if isinstance(dados, list) else []
-    except (OSError, ValueError):
-        return []
-
-
-def guardar_macros(macros):
-    PASTA_DADOS.mkdir(parents=True, exist_ok=True)
-    ARQUIVO_MACROS.write_text(json.dumps(macros, ensure_ascii=False, indent=1), encoding="utf-8")
-
-
-def guardar_cores_teclado(dados):
-    PASTA_DADOS.mkdir(parents=True, exist_ok=True)
-    ARQUIVO_CORES.write_bytes(bytes(dados))
-
 
 
 def presenca():
@@ -160,8 +87,7 @@ class Carteiro(threading.Thread):
 
     def _salvar(self):
         try:
-            PASTA_DADOS.mkdir(parents=True, exist_ok=True)
-            ARQUIVO_ESTADO.write_text(json.dumps(self.estado, ensure_ascii=False, indent=1), encoding="utf-8")
+            gravar_atomico(ARQUIVO_ESTADO, json.dumps(self.estado, ensure_ascii=False, indent=1))
         except OSError:
             pass
 
@@ -256,12 +182,17 @@ class Carteiro(threading.Thread):
             elif isinstance(pedido, tuple):
                 tipo = pedido[0]
                 if tipo == "op":
-                    self._operar(*pedido[1:])
+                    self._operar(*pedido[1:])  # erros inesperados viram resultado lá dentro: a thread não pode morrer
                     ultima[pedido[1]] = time.monotonic()
-                elif tipo == "vivo":
-                    self._ligar_efeito(*pedido[1:])
-                elif tipo == "desligar":
-                    self._desligar_efeito(*pedido[3:])
+                elif tipo in ("vivo", "desligar"):
+                    try:
+                        if tipo == "vivo":
+                            self._ligar_efeito(*pedido[1:])
+                        else:
+                            self._desligar_efeito(*pedido[3:])
+                    except Exception as e:  # a thread do carteiro não pode morrer: vira resultado do pedido
+                        pedido[-1].update(ok=False, erro=f"erro interno: {type(e).__name__}: {e}")
+                        pedido[-2].set()
             elif pedido == "atualizar":
                 ultima = {"mouse": 0.0, "teclado": 0.0}
                 proximo_pulso = 0.0
@@ -337,7 +268,7 @@ class Carteiro(threading.Thread):
             return max(0.01, 1 / QUADROS_POR_S - (time.monotonic() - inicio))
         except ErroPeriferico as e:
             marcar("esperando", str(e))
-            if "Bluetooth" in str(e):
+            if isinstance(e, NaoSuportado):  # não adianta reabrir logo: espera mais
                 return REABRIR_VIVO * 5
             self._fechar_teclado()
             return REABRIR_VIVO
@@ -374,8 +305,9 @@ class Carteiro(threading.Thread):
                 operacao(self._teclado)
                 self._ler_teclado()
             resultado["ok"] = True
-        except (ErroPeriferico, ValueError, OSError) as e:
-            resultado.update(ok=False, erro=str(e))
+        except Exception as e:  # noqa: BLE001 — qualquer erro vira resposta; a thread do carteiro segue viva
+            resultado.update(ok=False, erro=str(e) if isinstance(e, (ErroPeriferico, ValueError, OSError))
+                             else f"erro interno: {type(e).__name__}: {e}")
             if isinstance(e, OSError):
                 self._fechar_mouse() if aparelho == "mouse" else self._fechar_teclado()
         finally:
@@ -395,7 +327,8 @@ class Carteiro(threading.Thread):
                 "conectado": True, "conexao": m.conexao, "bateria": info[9],
                 "dpi": t.dpis, "niveis": t.niveis, "ativo": t.ativo,
                 "polling": m.polling(), "cores": [c.hex().upper() for c in m.cores()],
-                "sono_min": m.sono_min(), "botoes": [ler_funcao(b) for b in m.botoes()], "lido_em": _agora(),
+                "sono_min": m.sono_min(), "botoes": [ler_funcao(b) for b in m.botoes()], "macros": macros_mouse(),
+                "lido_em": _agora(),
             }
         except SemResposta as e:
             # dongle sem o mouse (parado, dormindo ou desligado): mantém o último conhecido
@@ -409,6 +342,9 @@ class Carteiro(threading.Thread):
         except OSError as e:  # aparelho removido no meio da leitura
             self._fechar_mouse()
             valores = {**anterior, "conectado": False, "aviso": f"Conexão perdida ({e})"}
+        except Exception as e:  # resposta fora do formato etc.: a thread do carteiro não pode morrer
+            self._fechar_mouse()
+            valores = {**anterior, "conectado": False, "aviso": f"Erro interno: {type(e).__name__}: {e}"}
         self._publicar("mouse", valores)
 
     def _fechar_mouse(self):
@@ -432,7 +368,7 @@ class Carteiro(threading.Thread):
             ef, par = b[IDX_EFEITO], t.par_do_efeito(b)
             # as cores dos efeitos podem ter mudado fora do app (software oficial): lê do teclado uma vez por conexão
             # e atualiza a cópia. No Bluetooth não (leitura lenta, ~35 pacotes que se perdem).
-            if not getattr(t, "cores_lidas", False) and t.conexao != "bluetooth":
+            if not getattr(t, "cores_lidas", False) and not t.conexao.startswith("bluetooth"):
                 try:
                     lidas = bytes(t.ler_cores())
                     copia = cores_teclado()
@@ -446,7 +382,7 @@ class Carteiro(threading.Thread):
             valores = {
                 "conectado": True, "conexao": t.conexao, "firmware": versao,
                 "bateria": t.bateria if t.bateria is not None else anterior.get("bateria"),
-                "efeito": ef, "efeito_nome": nome, "brilho": b[par], "velocidade": b[par + 1] >> 4,
+                "efeito": ef, "efeito_nome": nome, "brilho": faixa_luz(b[par], 4), "velocidade": faixa_luz(b[par + 1] >> 4, 2),
                 "colorido": b[par + 1] & 0x0F == COLORIDO,
                 "cor": cor_do_efeito(cores, ef, min(b[par + 1] & 0x0F, 6)).hex().upper(),
                 "sono_min": b[IDX_SONO] / 2, "debounce": b[IDX_DEBOUNCE] + 1, "lido_em": _agora(),
@@ -454,7 +390,7 @@ class Carteiro(threading.Thread):
                 "teclas": teclas_trocadas(),
                 "macros": macros_guardadas(),
                 # brilho/velocidade/colorido e cor de cada efeito (1..18), para a tela mostrar ao escolher outro efeito
-                "efeitos": {str(hw): {"brilho": b[56 + 2 * hw], "velocidade": b[57 + 2 * hw] >> 4,
+                "efeitos": {str(hw): {"brilho": faixa_luz(b[56 + 2 * hw]), "velocidade": faixa_luz(b[57 + 2 * hw] >> 4),
                                       "colorido": b[57 + 2 * hw] & 0x0F == COLORIDO,
                                       "cor": cor_do_efeito(cores, hw, min(b[57 + 2 * hw] & 0x0F, 6)).hex().upper()}
                             for hw in range(1, 19)},
@@ -466,6 +402,9 @@ class Carteiro(threading.Thread):
         except OSError as e:
             self._fechar_teclado()
             valores = {**anterior, "conectado": False, "aviso": f"Conexão perdida ({e})"}
+        except Exception as e:  # resposta fora do formato etc.: a thread do carteiro não pode morrer
+            self._fechar_teclado()
+            valores = {**anterior, "conectado": False, "aviso": f"Erro interno: {type(e).__name__}: {e}"}
         self._publicar("teclado", valores)
 
     def _fechar_teclado(self):

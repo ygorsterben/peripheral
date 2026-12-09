@@ -28,6 +28,18 @@ def resumo(nome, tempos, falhas, extra=""):
         print(f"{nome}: nenhuma resposta ({falhas} pedidos) {extra}")
 
 
+def escrever(dev, dados, erros):
+    """Escreve e, se falhar, guarda o motivo em `erros` (distingue aparelho sumido de dongle dessincronizado)."""
+    if dev.write(dados) < 0:
+        erros.append(dev.error())
+        return False
+    return True
+
+
+def sufixo_erros(erros):
+    return f"| falhas de escrita: {len(erros)} ({erros[-1]})" if erros else ""
+
+
 def testar_mouse():
     caminho = next((d["path"] for d in hid.enumerate(*mouse.MODOS[1][1:]) if d["interface_number"] == mouse.INTERFACE), None)
     if not caminho:
@@ -35,15 +47,17 @@ def testar_mouse():
         return
     dev = hid.device()
     dev.open_path(caminho)
-    tempos, falhas, desalinhados = [], 0, 0
+    tempos, falhas, desalinhados, erros = [], 0, 0, []
     for i in range(N):
         cmd = 0x10 + i % 8  # leituras 0x10..0x17, como o software ao abrir
         while dev.read(64, 5):
             pass
         time.sleep(0.05)
         t0 = time.perf_counter()
-        dev.write(b"\x00" + bytes([cmd]) + bytes(31))
         ok = False
+        if not escrever(dev, b"\x00" + bytes([cmd]) + bytes(31), erros):
+            falhas += 1
+            continue
         while time.perf_counter() - t0 < 0.8:
             r = bytes(dev.read(64, 50))
             if len(r) == 33 and r[0] == 0:
@@ -60,7 +74,7 @@ def testar_mouse():
         if not ok:
             falhas += 1
     dev.close()
-    resumo("mouse  (dongle)", tempos, falhas, f"| desalinhadas: {desalinhados}")
+    resumo("mouse  (dongle)", tempos, falhas, f"| desalinhadas: {desalinhados} {sufixo_erros(erros)}")
     if desalinhados:
         print("   o dongle do mouse saiu de sincronia — tire e recoloque o dongle antes de medir de novo")
 
@@ -79,7 +93,7 @@ def testar_teclado():
         return
     dev = hid.device()
     dev.open_path(caminho)
-    tempos, falhas = [], 0
+    tempos, falhas, erros = [], 0, []
     blocos_ok, perdidos = 0, 0
     for i in range(N):
         cmd = 0x44 if i % 4 == 3 else 0x05  # 1 em cada 4 pede o bloco inteiro (10 pacotes)
@@ -87,7 +101,9 @@ def testar_teclado():
             pass
         time.sleep(0.05)
         t0 = time.perf_counter()
-        dev.write(pacote(cmd))
+        if not escrever(dev, pacote(cmd), erros):
+            falhas += 1
+            continue
         vistos, total = set(), None
         while time.perf_counter() - t0 < 0.8:
             r = bytes(dev.read(64, 50))
@@ -104,10 +120,13 @@ def testar_teclado():
         if cmd == 0x44:
             perdidos += (total or 10) - len(vistos)
     dev.close()
-    resumo("teclado (dongle)", tempos, falhas, f"| blocos completos: {blocos_ok}/{N // 4}, pacotes perdidos: {perdidos}")
+    resumo("teclado (dongle)", tempos, falhas, f"| blocos completos: {blocos_ok}/{N // 4}, pacotes perdidos: {perdidos} {sufixo_erros(erros)}")
 
 
 if __name__ == "__main__":
+    from app.sistema import app_aberto  # noqa: E402
+    if app_aberto():  # o app usa os mesmos dongles: os pedidos colidem e a medição não vale
+        sys.exit("Feche o Gerenciador de Periféricos (inclusive na bandeja) antes de medir.")
     print(f"{N} pedidos a cada aparelho...\n")
     testar_mouse()
     testar_teclado()

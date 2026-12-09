@@ -21,5 +21,9 @@ class RespostaInvalida(ErroPeriferico):
     """Resposta inesperada, eco diferente ou leitura que não confere com o que foi gravado."""
 
 
+class NaoSuportado(ErroPeriferico):
+    """O aparelho está aí, mas esta função não funciona por esta conexão (ex.: cor ao vivo pelo Bluetooth)."""
+
+
 class Dessincronizado(ErroPeriferico):
     """O dongle do mouse está entregando respostas deslocadas; só religando o dongle."""

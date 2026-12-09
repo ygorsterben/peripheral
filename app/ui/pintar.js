@@ -1,4 +1,4 @@
-// Gerenciador de Periféricos — luz por tecla: pintar o teclado tecla a tecla e gravar (efeito "Por tecla").
+// Gerenciador de Periféricos — aba Luz por tecla: pintar o teclado tecla a tecla e gravar (efeito "Por tecla").
 // Usa $, todos, desenharTeclado e atualizarTela de app.js; teclado (estado) de teclado.js.
 "use strict";
 
@@ -22,7 +22,7 @@ function redesenharPintura() {
   $("p-hex").textContent = ferramenta === "apagar" ? "Apagar" : `#${pincel}`;
   $("p-cor").value = `#${pincel}`;
   todos("#p-ferramenta [data-ferramenta]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.ferramenta === ferramenta)));
-  todos("#p-paleta .amostra").forEach((b) => b.setAttribute("aria-pressed", String(ferramenta === "pintar" && b.dataset.cor === pincel)));
+  todos("#p-paleta .cor").forEach((b) => b.setAttribute("aria-pressed", String(ferramenta === "pintar" && b.dataset.cor === pincel)));
 }
 
 function abrirPintura() {
@@ -32,7 +32,7 @@ function abrirPintura() {
   redesenharPintura();
 }
 
-desenharTeclado($("teclado-pintar"), 44, true);
+desenharTeclado($("teclado-pintar"), 33, true);
 todos("#teclado-pintar .tecla").forEach((el) => {
   el.classList.add("luz");
   el.addEventListener("click", () => {
@@ -43,7 +43,7 @@ todos("#teclado-pintar .tecla").forEach((el) => {
 });
 $("p-paleta").replaceChildren(...PALETA_PINTAR.map((hex) => {
   const b = document.createElement("button");
-  b.type = "button"; b.className = "amostra"; b.dataset.cor = hex; b.style.background = `#${hex}`;
+  b.type = "button"; b.className = "cor"; b.dataset.cor = hex; b.style.background = `#${hex}`;
   b.setAttribute("aria-label", `Cor #${hex}`);
   b.addEventListener("click", () => { pincel = hex; ferramenta = "pintar"; redesenharPintura(); });
   return b;
@@ -62,19 +62,20 @@ $("p-gravar").addEventListener("click", async () => {
   $("p-gravar").disabled = true;
   $("p-erro").textContent = "";
   const c = $("p-chip");
-  c.textContent = "Gravando no teclado…"; c.className = "chip trabalhando";
+  c.textContent = "Gravando no teclado…"; c.className = "estado trabalhando";
   let r;
   try { r = await window.pywebview.api.teclado_por_tecla(desenho); } catch (e) { r = { ok: false, erro: String(e) }; }
   gravandoP = false;
   $("p-gravar").disabled = false;
   if (r && r.ok) {
-    c.textContent = "Gravado ✓"; c.className = "chip ok";
+    c.textContent = "Gravado no teclado"; c.className = "estado ok";
     previa = null;  // a aba Luz recomeça do que o teclado confirmou
     await atualizarTela();
   } else {
-    c.textContent = "Não gravou"; c.className = "chip falha";
+    c.textContent = "Não gravou"; c.className = "estado falha";
     $("p-erro").textContent = `Não deu para gravar: ${(r && r.erro) || "erro desconhecido"}`;
   }
 });
-window.addEventListener("hashchange", () => { if (location.hash === "#luz-por-tecla") abrirPintura(); });
+// ao abrir a aba, começa do desenho guardado (o que está no teclado)
+document.querySelector('#t-abas [data-aba="pintar"]').addEventListener("click", abrirPintura);
 redesenharPintura();

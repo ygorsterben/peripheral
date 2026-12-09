@@ -150,12 +150,14 @@ Fonte: `capturas/bateria_conexao.pcap` (só abrir o app, sem mudar nada).
 | TIPO | Categoria do software | P1 P2 observados |
 |---|---|---|
 | `10` | Mouse features | máscara do botão: 01 esq, 02 dir, 04 meio, 08 voltar, 10 avançar |
-| `30` | Fire button | `05 00` (padrão; 05 = vezes ou intervalo? — testar) |
+| `30` | Fire button | **`INTERVALO VEZES`** (5..255 / 0..255, 0 = enquanto segurar). Triple Fire = `32 03`; Number 2 + Interval 100 = `64 02` (`capturas/mouse_triple_fire.pcap`, `mouse_disparo.pcap`) |
 | `40` | Sensitivity | `01 00` no botão 6 (provável ciclo de DPI) — testar |
 | `60` | Disable key | `00 00` |
 | `70` | Keyboard | `00 04` → P2 = código HID da tecla (0x04 = A); P1 provavelmente modificadores (Ctrl/Shift...) |
 | `80` | Multimedia / System shortcut | código *consumer* 16 bits LE: `e9 00` = 0x00E9 Volume + (multimedia), `6f 00` = 0x006F Brilho + (system shortcut) — confirmados pelo usuário |
-- Macro key: tipo ainda desconhecido (provável `20` ou `50`).
+| `90` | Macro key | **`(MODO<<4 | IDX) VEZES`**: IDX = índice do botão (cada botão guarda a sua macro), MODO 1 = até soltar, 2 = N vezes, 4 = até apertar de novo; VEZES = 0 fora do modo 2 |
+- "Mouse Features" deste mouse só tem os 5 cliques + **Triple Fire**: **não há duplo clique nem rolagem** (os textos existem no
+  `languageC3.lan`, mas são de outros modelos).
 - "Restaurar padrão" dos botões só reenvia o cmd 0x09 com o estado padrão (nenhum outro comando).
 ## Comando 0x08 — conteúdo da macro (captura `capturas/macro_abc.pcap`, macro "A, B, C" no key 5)
 Ao aplicar, o software manda **0x08 em pedaços** e logo depois o **0x09** com o botão apontando para a macro:
@@ -171,10 +173,13 @@ Ao aplicar, o software manda **0x08 em pedaços** e logo depois o **0x09** com o
   (bit 0x80 = soltar); `10`/`90` = aperta/solta botão do mouse (`01` = esquerdo — provavelmente o clique em "parar
   gravação" que o editor também gravou). ESPERA = tempo depois do evento.
   Conferido na execução (ep 0x82): A↓ →96 ms→ A↑ →305 ms→ B↓ →96→ B↑ →113→ C↓ →80→ C↑ (macro: 94/297/93/110/78 ms).
-- 1º byte `03`: ? (talvez nº de teclas ou modo de repetição). Botão: tipo **`90` = macro**, P1 `0x23` (35 — tamanho?),
-  P2 `01` (nº da macro ou repetições?). Uma só macro por enquanto; testar 2 macros para entender o endereço.
-- Ao apertar o botão, saiu A várias vezes antes de B e C (e em um trecho B ficou preso com A alternando) — talvez o
-  modo de repetição "enquanto segurar". Investigar se for usar macros no hardware.
+- **1º byte = índice do botão dono da macro** (Key 5 = 03, Key 4 = 04; `capturas/mouse_macro_duas.pcap`). Cada macro é
+  mandada sozinha; não há endereço além dele. Botão `90 (MODO<<4|IDX) VEZES` (`mouse_macro_ab_2vezes.pcap` = `90 23 02`,
+  `mouse_macro_modos.pcap` = `90 13 00` / `90 43 00`). O mouse **não devolve** a macro (o app guarda cópia).
+- **Implementado e APROVADO pelo usuário (2026-12-08)**: `montar_macro`/`botao_macro`/`Mouse.gravar_macro`, até 30 eventos;
+  "abc" e **Shift + A** (modificador = tecla comum E1 com aperta/solta) funcionaram; macro de 2 pacotes aceita pelo mouse.
+- Na `macro_abc.pcap` (2026-10-31), ao apertar o botão saiu A várias vezes antes de B e C: provavelmente esperas
+  curtas demais ou o modo de repetição; com as macros do app (2026-12-08) não aconteceu.
 
 ### Macro de 1 tecla
 - `capturas/macro.pcap`: macro de 1 tecla (A) no key 5 virou só `70 00 04` (igual a Keyboard → A); nenhum comando

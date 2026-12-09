@@ -10,7 +10,7 @@ import time
 import winreg
 from pathlib import Path
 
-from .servico import PASTA_DADOS
+from .dados import PASTA_DADOS
 
 NOME_MUTEX = "Local\\GerenciadorPerifericos.instancia"
 NOME_EVENTO = "Local\\GerenciadorPerifericos.mostrar"
@@ -39,6 +39,15 @@ def registrar(texto):
             f.write(linha + "\n")
     except OSError:
         pass
+
+
+def app_aberto():
+    """True se já há uma instância do app rodando (só consulta o mutex, não cria)."""
+    _k32.OpenMutexW.restype = w.HANDLE
+    h = _k32.OpenMutexW(0x00100000, False, NOME_MUTEX)  # SYNCHRONIZE
+    if h:
+        _k32.CloseHandle(h)
+    return bool(h)
 
 
 def instancia_unica(ao_pedir_janela):
@@ -103,11 +112,13 @@ def definir_identidade():
         pass
 
 
-def gerar_icone(imagem):
-    """Grava o ícone (PIL.Image) em %APPDATA% como .ico, para a janela/barra de tarefas e o atalho."""
+def gerar_icone(imagem, menores=()):
+    """Grava o ícone (PIL.Image) em %APPDATA% como .ico, para a janela/barra de tarefas e o atalho.
+    `menores`: imagens já desenhadas nos tamanhos pequenos (o .ico usa cada uma no seu tamanho, sem reduzir)."""
     try:
         PASTA_DADOS.mkdir(parents=True, exist_ok=True)
-        imagem.save(ARQUIVO_ICONE, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+        imagem.save(ARQUIVO_ICONE, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
+                    append_images=list(menores))
         return str(ARQUIVO_ICONE)
     except OSError:
         return None
@@ -141,8 +152,11 @@ def criar_atalho_area_de_trabalho(nome="Gerenciador de Periféricos"):
     script = (f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{aspas(str(destino))}');"
               f"$s.TargetPath='{aspas(alvo)}';$s.Arguments='{aspas(args)}';$s.WorkingDirectory='{aspas(pasta)}';"
               f"$s.IconLocation='{aspas(icone)}';$s.Description='Configura o mouse e o teclado';$s.Save()")
-    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
-                       capture_output=True, creationflags=0x08000000)  # sem janela de console
+    try:  # timeout: roda antes da janela abrir; PowerShell preso não pode travar o início do app
+        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                           capture_output=True, creationflags=0x08000000, timeout=20)  # sem janela de console
+    except subprocess.TimeoutExpired:
+        return False
     return r.returncode == 0 and destino.exists()
 
 

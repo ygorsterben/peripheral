@@ -1,10 +1,11 @@
-// Gerenciador de Periféricos — interface (fase 1: só leitura).
-// Fala com o Python por window.pywebview.api (estado, atualizar, versao). Sem bibliotecas externas.
+// Gerenciador de Periféricos — interface A+ (trilho de aparelhos, busca, telas). Sem bibliotecas externas.
+// Fala com o Python por window.pywebview.api. Cada tela tem o seu arquivo: mouse.js, teclado.js (+ pintar.js,
+// teclas.js) e inicio.js (início, cenas e busca).
 "use strict";
 
 const $ = (id) => document.getElementById(id);
 const todos = (sel) => document.querySelectorAll(sel);
-const NOMES_CONEXAO = { cabo: "Pelo cabo", dongle: "Pelo receptor 2,4 GHz", "bluetooth 5.0": "Pelo Bluetooth", "bluetooth 3.0": "Pelo Bluetooth" };
+const NOMES_CONEXAO = { cabo: "Cabo", dongle: "Receptor 2,4 GHz", "bluetooth 5.0": "Bluetooth", "bluetooth 3.0": "Bluetooth" };
 const EFEITOS_PT = {
   Fixed_on: "Cor fixa", Respire: "Respirar", Rainbow: "Arco-íris", Flash_away: "Clarão", Raindrops: "Gotas de chuva",
   Rainbow_wheel: "Roda de cores", Ripples_shining: "Ondulação", Stars_twinkle: "Estrelas", Shadow_disappear: "Sombra",
@@ -18,88 +19,45 @@ const minutos = (m) => (m == null ? "—" : `${String(m).replace(".", ",")} min`
 const hora = (iso) => (iso ? iso.slice(11, 16) : "—");
 
 // ---------- navegação ----------
+// Endereço = "#tela" ou "#teclado/aba" (luz, pintar, teclas, geral). O trilho marca o aparelho aberto.
+const ANTIGOS = { "luz-por-tecla": "teclado/pintar" };  // endereços da interface anterior
 function mostrarTela() {
-  const alvo = (location.hash || "#inicio").slice(1);
-  todos(".tela").forEach((t) => t.classList.toggle("ativa", t.id === alvo));
-  ajustarTela();
+  let alvo = (location.hash || "#inicio").slice(1);
+  alvo = ANTIGOS[alvo] || alvo;
+  const [id, aba] = alvo.split("/");
+  const tela = document.getElementById(id);
+  const atual = tela && tela.classList.contains("tela") ? id : "inicio";
+  todos(".tela").forEach((t) => t.classList.toggle("ativa", t.id === atual));
+  todos(".vaga[data-ir]").forEach((v) => {
+    if (v.dataset.ir === (atual === "busca-tela" ? "" : atual)) v.setAttribute("aria-current", "page");
+    else v.removeAttribute("aria-current");
+  });
+  if (atual === "teclado" && aba) {
+    const botao = document.querySelector(`#t-abas [data-aba="${aba}"]`);
+    if (botao && botao.getAttribute("aria-selected") !== "true") botao.click();
+  }
+  window.dispatchEvent(new CustomEvent("tela", { detail: atual }));
+}
+function irPara(alvo) {
+  if (location.hash === `#${alvo}`) mostrarTela();
+  else location.hash = alvo;
 }
 
-// ---------- ajuste automático ao tamanho da janela ----------
-// Cada tela é desenhada para BASE_L px de largura. Mede a altura de que a tela atual precisa nessa largura e
-// aplica um zoom para caber tudo na janela, sem barra de rolagem (aumenta até ZOOM_MAX em janelas grandes).
-const BASE_L = 1120, ZOOM_MAX = 1.3;
-let ajusteAgendado = false;
+// ---------- ajuste ao tamanho da janela ----------
+// A interface é desenhada em 1180×820 (o tamanho da janela). Em outro tamanho, um zoom faz caber sem rolagem e a
+// janela de dentro estica para ocupar o que sobra na outra direção.
+const BASE_L = 1180, BASE_A = 820, ZOOM_MAX = 1.3;
 function ajustarTela() {
-  // com uma lista (select) aberta, mexer no zoom a fecha: espera o usuário terminar de escolher
-  const ativo = document.activeElement;
-  if (ativo && ativo.tagName === "SELECT") {
-    if (!ativo.dataset.ajustePendente) {
-      ativo.dataset.ajustePendente = "1";
-      ativo.addEventListener("blur", () => { delete ativo.dataset.ajustePendente; ajustarTela(); }, { once: true });
-    }
-    return;
-  }
-  if (ajusteAgendado) return;
-  ajusteAgendado = true;
-  requestAnimationFrame(() => {
-    ajusteAgendado = false;
-    const tela = document.querySelector(".tela.ativa");
-    if (!tela) return;
-    document.body.style.zoom = 1;
-    // As telas dos aparelhos (mouse e teclado) usam o MESMO zoom — o que couber nas duas —, para nada mudar de
-    // tamanho (como a barra lateral) ao passar de uma para a outra. As outras telas têm o próprio zoom.
-    const grupo = tela.classList.contains("aparelho") ? [...document.querySelectorAll(".tela.aparelho")] : [tela];
-    const medirTela = (t) => {
-      const antes = t.style.display;
-      if (t !== tela) t.style.display = "flex";  // tela escondida: mostra só durante a medição
-      t.style.width = `${BASE_L}px`;
-      t.style.height = "auto";
-      t.classList.add("medindo");
-      const medir = () => Math.max(t.scrollHeight, ...[...t.querySelectorAll("main")].map((m) => m.scrollHeight));
-      // telas com abas (teclado: Luz, Geral, Teclas) usam a altura da aba mais alta, para o zoom não mudar entre abas
-      const abas = [...t.querySelectorAll(".aba")];
-      let precisa = medir();
-      if (abas.length) {
-        precisa = Math.max(...abas.map((aba) => {
-          abas.forEach((x) => { x.style.display = x === aba ? "block" : "none"; });
-          return medir();
-        }));
-        abas.forEach((x) => { x.style.display = ""; });
-      }
-      t.classList.remove("medindo");
-      if (t !== tela) t.style.display = antes;
-      return precisa;
-    };
-    const precisa = Math.max(...grupo.map(medirTela));
-    const estimativa = Math.min(ZOOM_MAX, window.innerWidth / BASE_L, window.innerHeight / precisa);
-    const aplicar = (z) => {
-      document.body.style.zoom = z;
-      grupo.forEach((t) => {
-        t.style.width = `${window.innerWidth / z}px`;
-        t.style.height = `${window.innerHeight / z}px`;
-      });
-    };
-    // Mesmo grupo, mesma janela e mesma estimativa: parte do zoom já conferido (sem passos intermediários: o estado
-    // chega a cada 2 s e trocar o zoom toda vez fechava listas abertas). A conferência abaixo só pode diminuir.
-    const chave = `${grupo.map((t) => t.id).join(",")}|${window.innerWidth}x${window.innerHeight}|${estimativa.toFixed(4)}`;
-    let z = zoomConferido.chave === chave ? zoomConferido.z : estimativa;
-    aplicar(z);
-    // conferência: a medição acima é uma estimativa (ex.: aba Teclas com a macro aberta e janela baixa ficava cortada).
-    // Se algo ainda transborda no tamanho real, diminui o zoom na proporção e confere de novo.
-    for (let i = 0; i < 4; i++) {
-      const sobra = Math.max(0, ...[...tela.querySelectorAll("main")].map((m) => m.scrollHeight / Math.max(1, m.clientHeight)));
-      if (sobra <= 1.005) break;
-      z /= sobra;
-      aplicar(z);
-    }
-    zoomConferido = { chave, z };
-  });
+  const z = Math.min(ZOOM_MAX, window.innerWidth / BASE_L, window.innerHeight / BASE_A);
+  document.body.style.zoom = z;
+  const j = $("janela");
+  if (!j) return;
+  j.style.width = `${Math.max(BASE_L, window.innerWidth / z)}px`;
+  j.style.height = `${Math.max(BASE_A, window.innerHeight / z)}px`;
 }
-let zoomConferido = { chave: "", z: 1 };
 window.addEventListener("resize", ajustarTela);
-new MutationObserver(ajustarTela).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden"] });
 window.addEventListener("hashchange", mostrarTela);
-todos("[data-ir]").forEach((b) => b.addEventListener("click", () => { location.hash = b.dataset.ir; }));
+todos("[data-ir]").forEach((b) => b.addEventListener("click", () => irPara(b.dataset.ir)));
 
 // ---------- desenho do teclado (miniatura, mesmo layout do protótipo) ----------
 // rótulos curtos das teclas (desenho clicável)
@@ -139,7 +97,7 @@ function desenharTeclado(alvo, P, clicavel = false) {
     if (clicavel) {
       s.type = "button";
       s.textContent = ROTULOS[k.n] ?? k.n.toUpperCase();
-      s.setAttribute("aria-label", `Tecla ${ROTULOS[k.n] || k.n}`);
+      s.setAttribute("aria-label", `Tecla ${k.n === "space" ? "Espaço" : ROTULOS[k.n] || k.n}`);
     }
     s.dataset.x = (k.x + k.w / 2) / W;
     s.dataset.nome = k.n;
@@ -160,31 +118,29 @@ function desenharTeclado(alvo, P, clicavel = false) {
 }
 
 function iluminarTeclado(t) {
-  // cor do efeito atual; efeitos com várias cores (ou "colorido") viram um arco-íris na miniatura
-  const ligado = t.conectado !== false && t.efeito_nome !== "OFF";
+  // miniatura do início: a cor do efeito atual; efeitos com várias cores (ou "colorido") viram um arco-íris
+  const ligado = t.conectado !== false && t.efeito_nome && t.efeito_nome !== "OFF";
   const multi = t.colorido || ["Rainbow", "Rainbow_wheel", "Rotating windmill", "Colorful waterfall", "Blossoming"].includes(t.efeito_nome);
+  const porTecla = t.efeito_nome === "Self-define" ? (t.por_tecla || {}) : null;
   todos("#mini-teclado .tecla").forEach((s) => {
-    if (!ligado || !t.efeito_nome) { s.style.outline = "none"; s.style.filter = "none"; return; }
-    const c = multi ? `hsl(${Math.round(s.dataset.x * 300)} 90% 62%)` : `#${t.cor || "9B4DFF"}`;
-    s.style.boxShadow = `0 0 0 1px ${c}, 0 2px 6px ${c}, inset 0 -2px 0 rgba(0,0,0,.2)`;
+    let c = null;
+    if (ligado) c = porTecla ? (porTecla[s.dataset.nome] ? `#${porTecla[s.dataset.nome]}` : null)
+      : multi ? `hsl(${Math.round(s.dataset.x * 300)} 90% 58%)` : `#${t.cor || "9B4DFF"}`;
+    s.style.setProperty("--c", c || "transparent");
+    s.style.setProperty("--a", c ? String(0.4 + (t.brilho ?? 4) * 0.15) : "0");
   });
 }
 
 // ---------- preencher com o estado ----------
 function bateria(prefixo, valor) {
-  $(`${prefixo}-bat`).textContent = valor == null ? "—" : `${valor} %`;
-  const barra = $(`${prefixo}-bat-barra`);
-  barra.style.width = `${valor ?? 0}%`;
-  barra.classList.toggle("baixa", valor != null && valor <= 20);
-  todos(`.x-${prefixo}-bat`).forEach((e) => { e.textContent = valor == null ? "—" : `${valor} %`; });
+  const txt = valor == null ? "" : `Bateria ${valor} %${valor <= 20 ? ", carregue logo" : ""}`;
+  todos(`.x-${prefixo}-bat`).forEach((e) => { e.textContent = txt; });
 }
 
 function conexao(prefixo, e) {
-  const txt = e.conectado ? (NOMES_CONEXAO[e.conexao] || e.conexao) : (e.da_copia ? "Desconectado (último conhecido)" : "Desconectado");
-  $(`${prefixo}-ponto`).classList.toggle("on", !!e.conectado);
-  $(`${prefixo}-conexao`).textContent = txt;
+  const txt = e.conectado ? (NOMES_CONEXAO[e.conexao] || e.conexao) : (e.da_copia ? "Desconectado (último estado lido)" : "Desconectado");
+  todos(`.x-${prefixo}-ponto`).forEach((el) => el.classList.toggle("on", !!e.conectado));
   todos(`.x-${prefixo}-con`).forEach((el) => { el.textContent = txt; });
-  $(`${prefixo}-aviso`).textContent = e.aviso || "";
   $(`${prefixo}-aviso2`).textContent = e.aviso || "";
 }
 
@@ -193,6 +149,7 @@ async function atualizarTela() {
     const e = await window.pywebview.api.estado();
     mostrarMouse(e.mouse || {});
     mostrarTeclado(e.teclado || {});
+    mostrarInicio(e);
   } catch (err) {
     console.error(err);
   }
@@ -204,7 +161,8 @@ let iniciado = false;
 function quandoPronto() {
   if (iniciado || !(window.pywebview && window.pywebview.api && window.pywebview.api.estado)) return;
   iniciado = true;
-  iniciar();
+  // se a 1ª chamada à ponte falhar, libera para o intervalo de 200 ms tentar de novo
+  iniciar().catch((err) => { iniciado = false; console.error(err); });
 }
 window.addEventListener("pywebview.ready", quandoPronto);
 const espera = setInterval(() => { quandoPronto(); if (iniciado) clearInterval(espera); }, 200);
@@ -213,9 +171,17 @@ async function iniciar() {
   const v = await window.pywebview.api.versao();
   const pref = await window.pywebview.api.preferencias();
   corMouse(pref.cor_mouse || "202327");
-  $("versao").textContent = `beta ${v.versao}`;
-  atualizarTela();
+  $("versao").textContent = `Versão beta ${v.versao}`;
+  window.preferencias = pref;
+  await atualizarTela();
+  // aberto direto numa aba (Teclas, Luz por tecla): abre de novo, agora com o estado lido
+  const aba = (location.hash.split("/")[1] || "");
+  const botao = aba && document.querySelector(`#t-abas [data-aba="${aba}"]`);
+  if (botao) botao.click();
   setInterval(atualizarTela, 2000);
 }
-desenharTeclado($("mini-teclado"), 21);
-mostrarTela();
+desenharTeclado($("mini-teclado"), 19);
+todos("#mini-teclado .tecla").forEach((s) => s.classList.add("luz"));
+ajustarTela();
+// depois que todos os scripts ligaram seus botões (as abas do teclado vêm em teclado.js)
+window.addEventListener("DOMContentLoaded", mostrarTela);

@@ -11,7 +11,7 @@ RAIZ = Path(__file__).resolve().parent
 sys.path.insert(0, str(RAIZ))
 
 from app import NOME, VERSAO  # noqa: E402
-from app.__main__ import imagem_icone  # noqa: E402
+from app.icone import imagem_icone  # noqa: E402
 
 BUILD = RAIZ / "build"
 ICONE = BUILD / "icone.ico"
@@ -20,7 +20,8 @@ VERSAO_TXT = BUILD / "versao.txt"
 
 def gerar_icone():
     BUILD.mkdir(exist_ok=True)
-    imagem_icone(256).save(ICONE, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    imagem_icone(256).save(ICONE, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
+                          append_images=[imagem_icone(t) for t in (16, 24, 32, 48, 64, 128)])
 
 
 def gerar_versao():

@@ -19,6 +19,8 @@ const MAX_EVENTOS = 30;
 const nomeVisivel = (n) => (n === "space" ? "Espaço" : ROTULOS[n] || n.toUpperCase());
 const iguais = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+// só reaproveita o valor se a troca já era macro (o valor de tecla/mídia não é índice de macro)
+function valorMacro(f) { return (f && f.tipo === "macro" && f.valor) || 0; }
 function descreverTroca(f) {
   if (!f) return "Padrão";
   if (f.tipo === "tecla") return nomeTecla(f.valor, f.modificadores || 0);
@@ -47,7 +49,7 @@ function desenharMacro() {
   $("m-gravar-seq").classList.toggle("ouvindo", ouvindoSeq);
   $("m-eventos").replaceChildren(...editando.eventos.map((e, i) => {
     const li = document.createElement("li");
-    li.append(`${nomeEvento(e[2])} ${e[0] ? "solta" : "aperta"} · espera `);
+    li.append(`${nomeEvento(e[2])} ${e[0] ? "solta" : "aperta"}, espera `);
     const campo = document.createElement("input");
     campo.type = "number"; campo.min = 0; campo.max = 65535; campo.value = e[1];
     campo.setAttribute("aria-label", "Espera em milissegundos");
@@ -68,7 +70,7 @@ function abrirEditor(indice) {
     : { nome: `Macro ${macros.length + 1}`, eventos: [] };
   editando.indice = indice;
   $("m-nome").value = editando.nome;
-  ouvindoSeq = false;
+  ouvindoSeq = false; ouvindoTecla = false;
   $("m-erro").textContent = "";
   $("dlg-macro-titulo").textContent = indice >= 0 ? `Editar macro ${macros[indice].nome}` : "Nova macro";
   redesenharTeclas();
@@ -81,7 +83,7 @@ function redesenharTeclas() {
     el.classList.toggle("trocada", !!trocas[n]);
     el.classList.toggle("selecionada", n === teclaSel);
     el.disabled = TRAVADAS.includes(n);
-    el.title = trocas[n] ? `${nomeVisivel(n)} → ${descreverTroca(trocas[n])}` : "";
+    el.title = trocas[n] ? `${nomeVisivel(n)}: ${descreverTroca(trocas[n])}` : "";
   });
   const f = teclaSel ? trocas[teclaSel] : null;
   $("k-titulo").textContent = teclaSel ? `Tecla ${nomeVisivel(teclaSel)}` : "Escolha uma tecla no desenho";
@@ -114,7 +116,7 @@ function redesenharTeclas() {
   $("k-conta").textContent = lista.length ? `${lista.length} tecla(s)` : "nenhuma";
   $("k-lista").replaceChildren(...lista.map(([n, fn]) => {
     const li = document.createElement("li");
-    li.innerHTML = `<button type="button" class="link-tecla"><b>${nomeVisivel(n)}</b> → ${descreverTroca(fn)}</button>`;
+    li.innerHTML = `<button type="button" class="link-tecla"><b>${nomeVisivel(n)}</b><span class="troca-fn">${descreverTroca(fn)}</span></button>`;
     li.querySelector("button").addEventListener("click", () => selecionarTecla(n));
     const x = document.createElement("button");
     x.type = "button"; x.className = "fechar pequeno-x"; x.textContent = "✕"; x.setAttribute("aria-label", `Voltar ${nomeVisivel(n)} ao padrão`);
@@ -145,20 +147,20 @@ function abrirTeclas() {
 }
 
 // ---------- montar ----------
-desenharTeclado($("teclado-teclas"), 37, true);
+desenharTeclado($("teclado-teclas"), 33, true);
 todos("#teclado-teclas .tecla").forEach((el) => el.addEventListener("click", () => selecionarTecla(el.dataset.nome)));
 $("k-lista-midia").replaceChildren(...["midia", "atalho"].flatMap((g) =>
   Object.entries(NOMES[g]).map(([v, n]) => new Option(n, `${g}:${v}`))));
 todos("#k-tipos [data-tipo]").forEach((b) => b.addEventListener("click", () => {
   if (!teclaSel) return;
   tipoSel = b.dataset.tipo;
-  editando = null; ouvindoSeq = false;
+  editando = null; ouvindoSeq = false; ouvindoTecla = false;
   if (tipoSel === "padrao") delete trocas[teclaSel];
   if (tipoSel === "desativar") trocas[teclaSel] = { tipo: "desativar" };
   if (tipoSel === "midia") { const [g, v] = $("k-lista-midia").value.split(":"); trocas[teclaSel] = { tipo: g, valor: v }; }
   if (tipoSel === "tecla" && !(trocas[teclaSel] && trocas[teclaSel].tipo === "tecla")) delete trocas[teclaSel];
   if (tipoSel === "macro") {
-    if (macros.length) trocas[teclaSel] = { tipo: "macro", valor: (trocas[teclaSel] && trocas[teclaSel].valor) || 0 };
+    if (macros.length) trocas[teclaSel] = { tipo: "macro", valor: valorMacro(trocas[teclaSel]) };
     else { delete trocas[teclaSel]; abrirEditor(-1); return; }
   }
   redesenharTeclas();
@@ -252,7 +254,7 @@ $("k-lista-midia").addEventListener("change", () => {
 });
 $("k-capturar").addEventListener("click", () => { ouvindoTecla = true; redesenharTeclas(); });
 document.addEventListener("keydown", (ev) => {
-  if (!ouvindoTecla || !teclaSel) return;
+  if (!ouvindoTecla || !teclaSel || $("dlg-macro").open) return;
   if (["ControlLeft", "ControlRight", "ShiftLeft", "ShiftRight", "AltLeft", "AltRight", "MetaLeft", "MetaRight"].includes(ev.code)) return;
   ev.preventDefault();
   const h = HID[ev.code];
@@ -270,13 +272,16 @@ $("k-gravar").addEventListener("click", async () => {
   $("k-erro").textContent = "";
   chipT("Gravando no teclado…", "trabalhando");
   redesenharTeclas();
+  // cópia do que foi enviado: edições feitas durante a gravação não podem virar "salvas"
+  const enviadoT = JSON.parse(JSON.stringify(trocas));
+  const enviadoM = JSON.parse(JSON.stringify(macros));
   let r;
-  try { r = await window.pywebview.api.teclado_teclas(trocas, macros); } catch (e) { r = { ok: false, erro: String(e) }; }
+  try { r = await window.pywebview.api.teclado_teclas(enviadoT, enviadoM); } catch (e) { r = { ok: false, erro: String(e) }; }
   gravandoK = false;
   if (r && r.ok) {
-    chipT("Gravado ✓", "ok");
-    trocasSalvas = JSON.parse(JSON.stringify(trocas));
-    macrosSalvas = JSON.parse(JSON.stringify(macros));
+    chipT("Gravado no teclado", "ok");
+    trocasSalvas = enviadoT;
+    macrosSalvas = enviadoM;
     await atualizarTela();
   } else {
     chipT("Não gravou", "falha");
@@ -286,5 +291,6 @@ $("k-gravar").addEventListener("click", async () => {
 });
 todos("#t-abas [data-aba]").forEach((b) => b.addEventListener("click", () => {
   $("teclado").dataset.aba = b.dataset.aba;
-  if (b.dataset.aba === "teclas") abrirTeclas();
+  // só recarrega do estado salvo se não há edições pendentes (senão voltar à aba as descartava)
+  if (b.dataset.aba === "teclas" && iguais(trocas, trocasSalvas) && iguais(macros, macrosSalvas)) abrirTeclas();
 }));
