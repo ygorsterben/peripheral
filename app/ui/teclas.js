@@ -3,7 +3,7 @@
 // de teclado.js: teclado (estado).
 "use strict";
 
-const TRAVADAS = ["fn", "roda"];
+const TRAVADAS = ["fn"];
 // Camadas = páginas da tabela: normal, com Fn, FN2 (ligada pela tecla do tipo "fn2") e toque rápido (Tap).
 const CAMADAS = ["normal", "fn", "fn2", "toque"];
 const vazias = () => ({ normal: {}, fn: {}, fn2: {}, toque: {} });
@@ -38,7 +38,7 @@ let editando = null;   // {indice (-1 = nova), nome, eventos} enquanto o editor 
 let ouvindoSeq = false;
 const MAX_EVENTOS = 30;
 
-const nomeVisivel = (n) => (n === "space" ? "Espaço" : ROTULOS[n] || n.toUpperCase());
+const nomeVisivel = (n) => (n === "space" ? "Espaço" : n === "roda" ? "roda de volume (apertar)" : ROTULOS[n] || n.toUpperCase());
 const iguais = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // só reaproveita o valor se a troca já era macro (o valor de tecla/mídia não é índice de macro)
@@ -170,7 +170,7 @@ function redesenharTeclas() {
   $("k-gravar").disabled = gravandoK || !!editando || !mudou();
 }
 
-// travadas: Fn e roda sempre; a tecla que liga a FN2 também nas camadas Fn e FN2 (ela continua sendo FN2 lá)
+// travadas: a Fn sempre; a tecla que liga a FN2 também nas camadas Fn e FN2 (ela continua sendo FN2 lá)
 function travada(n) { return TRAVADAS.includes(n) || ((camada === "fn" || camada === "fn2") && teclasFn2().includes(n)); }
 function padraoDa(n) {
   if (camada === "fn") return FN_FABRICA[n] ? `padrão (${FN_FABRICA[n]})` : "Padrão";
@@ -202,7 +202,7 @@ function abrirTeclas() {
 }
 
 // ---------- montar ----------
-desenharTeclado($("teclado-teclas"), 33, true);
+desenharTeclado($("teclado-teclas"), 33, true, true);
 todos("#teclado-teclas .tecla").forEach((el) => el.addEventListener("click", () => selecionarTecla(el.dataset.nome)));
 $("k-lista-midia").replaceChildren(...["midia", "atalho"].flatMap((g) =>
   Object.entries(NOMES[g]).map(([v, n]) => new Option(n, `${g}:${v}`))));

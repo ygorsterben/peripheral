@@ -16,7 +16,7 @@ import hid
 
 from perifericos import ErroPeriferico, NaoSuportado, SemResposta, mouse as _m, teclado as _t
 from perifericos.mouse import ESPERA_MAX, Mouse, ler_funcao
-from perifericos.teclado import (COLORIDO, EFEITOS, IDX_DEBOUNCE, IDX_EFEITO, IDX_MODO_MAC, IDX_SONO, IDX_TOQUE, IDX_TRAVA_WIN,
+from perifericos.teclado import (COLORIDO, EFEITOS, IDX_DEBOUNCE, IDX_EFEITO, IDX_MODO_MAC, IDX_RODA_BRILHO, BARRA, IDX_SONO, IDX_TOQUE, IDX_TRAVA_WIN,
                                  Teclado, cor_do_efeito)
 
 from .dados import (PASTA_DADOS, camadas_trocadas, cores_por_tecla, cores_teclado, gravar_atomico, guardar_cores_teclado,
@@ -395,6 +395,8 @@ class Carteiro(threading.Thread):
                 "sono_min": b[IDX_SONO] / 2, "debounce": b[IDX_DEBOUNCE] + 1, "lido_em": _agora(),
                 # None = valor fora de 0/1 (desconhecido): a tela não marca nada
                 "modo_mac": {0: False, 1: True}.get(b[IDX_MODO_MAC]), "trava_win": {0: False, 1: True}.get(b[IDX_TRAVA_WIN]),
+                "roda_brilho": {0: False, 1: True}.get(b[IDX_RODA_BRILHO]),
+                "barra": {nome: b[i] if b[i] <= maximo else None for nome, (i, maximo) in BARRA.items()},
                 "por_tecla": cores_por_tecla(),
                 "teclas": teclas_trocadas(),
                 "camadas": camadas_trocadas(), "toque": b[IDX_TOQUE],  # toque = tempo da Tap (0 = desligada)

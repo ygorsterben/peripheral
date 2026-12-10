@@ -64,7 +64,7 @@ CAMADAS = ("normal", "fn", "fn2", "toque")
 TECLAS_FN_PADRAO = Path(__file__).with_name("dados") / "teclado_teclas_fn_padrao.bin"
 TABELA_VAZIA = bytes(508) + bytes([0x00, 0x00, 0x5A, 0xA5])
 ENTRADA_FN2 = bytes([0x0D, 0x01, 0x00, 0x00])  # a Fn é 0d 00 00 00
-TECLAS_TRAVADAS = ("fn", "roda")  # trocar a Fn tiraria o acesso aos atalhos do teclado
+TECLAS_TRAVADAS = ("fn",)  # trocar a Fn tiraria o acesso aos atalhos do teclado (o apertar da roda é trocável)
 
 
 def entrada_tecla(codigo_hid, modificadores=0):
@@ -155,6 +155,9 @@ def planos_por_tecla(cores):
 IDX_DEBOUNCE, IDX_EFEITO, IDX_SONO = 3, 10, 24
 IDX_TOQUE = 22  # tempo da Tap (toque × segurar); 0 = desligada (capturas/teclado_tap_ajuste_dongle.pcap)
 IDX_TRAVA_WIN, IDX_MODO_MAC = 15, 27  # 1 = Win travada (Fn+Win); 1 = modo Mac (Fn+Q), 0 = Windows (Fn+W)
+IDX_RODA_BRILHO = 26  # girar a roda: 0 = volume, 1 = brilho 0..9 (testado no teclado em 2026-12-09)
+# Barra de LED (testada no teclado em 2026-12-09): byte → (nome, máximo). Ver docs/protocolo_teclado.md.
+BARRA = {"modo": (28, 5), "cor": (29, 6), "brilho": (30, 9), "velocidade": (31, 8)}
 SONO_MIN = (1, 1.5, 2, 3, 4, 5, 10, 15, 20)  # opções do software (KB.ini SleepUI); valor = minutos × 2 (30 s)
 MARCA_FIM = b"\x5a\xa5"  # últimos 2 bytes de um bloco válido
 COLORIDO = 7  # nibble baixo do 2º byte do par do efeito (captura: Fixed_on 40 → 47 ao marcar Colourful)
@@ -313,10 +316,11 @@ class Teclado:
         return 56 + 2 * bloco[IDX_EFEITO]
 
     def alterar(self, efeito=None, brilho=None, velocidade=None, colorido=None, sono_min=None, debounce=None,
-                cores=None, modo_mac=None, trava_win=None, toque=None):
+                cores=None, modo_mac=None, trava_win=None, toque=None, roda_brilho=None, barra=None):
         """Lê o bloco, muda o que foi pedido, grava e relê para conferir. Brilho/velocidade/colorido valem para o
         efeito (novo, se `efeito` também for passado). Ao trocar de efeito manda também o bloco de cores (`cores`, ou
-        as cores atuais do perfil do software oficial); passar só `cores` muda as cores sem trocar o efeito."""
+        as cores atuais do perfil do software oficial); passar só `cores` muda as cores sem trocar o efeito.
+        `barra` = {modo/cor/brilho/velocidade: valor} da barra de LED."""
         b = self.ler_bloco()
         antes = bytes(b)
         if efeito is not None:
@@ -338,10 +342,21 @@ class Teclado:
             b[IDX_MODO_MAC] = int(bool(modo_mac))
         if trava_win is not None:
             b[IDX_TRAVA_WIN] = int(bool(trava_win))
+        if roda_brilho is not None:
+            b[IDX_RODA_BRILHO] = int(bool(roda_brilho))
         if toque is not None:
             if not 0 <= toque <= 127:
                 raise ValueError("o tempo do toque vai de 0 a 127")
             b[IDX_TOQUE] = toque
+        for nome, valor in (barra or {}).items():
+            idx, maximo = BARRA[nome]
+            if not 0 <= valor <= maximo:
+                raise ValueError(f"{nome} da barra vai de 0 a {maximo}")
+            b[idx] = valor
+        if barra and "cor" in barra:  # a barra só pega a cor nova quando o modo é regravado: passa antes por outro modo
+            passagem = bytearray(b)
+            passagem[BARRA["modo"][0]] = 0 if b[BARRA["modo"][0]] else 3
+            self.gravar_bloco(passagem)
         mudados = [i for i in range(128) if b[i] != antes[i]]
         self.gravar_bloco(b)
         if efeito is not None or cores is not None:

@@ -67,7 +67,7 @@ const ROTULOS = { esc: "Esc", back: "⌫", del: "Del", scroll: "Scr", calc: "Cal
   "num/": "/", "num*": "*", "num-": "−", "num+": "+", "num.": ".", numenter: "Ent",
   num0: "0", num1: "1", num2: "2", num3: "3", num4: "4", num5: "5", num6: "6", num7: "7", num8: "8", num9: "9" };
 
-function desenharTeclado(alvo, P, clicavel = false) {
+function desenharTeclado(alvo, P, clicavel = false, rodaClicavel = false) {
   const GAP = 2, PAD = 10, NAV = 15.25, NUM = 16.5, W = 20.5;
   const Y = [0, 1.3, 2.3, 3.3, 4.3, 5.3];
   // layout real do F99 Pro; o nome de cada tecla serve para a prévia dos efeitos (colunas, fileiras, anéis...)
@@ -110,10 +110,17 @@ function desenharTeclado(alvo, P, clicavel = false) {
         `font:600 ${Math.round(P / 4)}px/1 var(--fonte);text-transform:uppercase;color:${k.r < 3 ? "#4A4F54" : "#E6E8E6"}` : "");
     return s;
   }));
-  const roda = document.createElement("span");
+  const roda = document.createElement(rodaClicavel ? "button" : "span");
   const kd = Math.round(1.3 * P);
   roda.style.cssText = `position:absolute;left:${PAD + Math.round((NUM + 2.4) * P)}px;top:${PAD - 4}px;width:${kd}px;height:${kd}px;` +
     "border-radius:50%;background:conic-gradient(from 200deg,#F2F3F1,#9DA1A3,#E8E9E6,#8C9093,#F2F3F1);box-shadow:0 2px 5px rgba(0,0,0,.5)";
+  if (rodaClicavel) {  // aba Teclas: o apertar da roda é a entrada 108 da tabela (girar não é trocável)
+    roda.type = "button";
+    roda.className = "tecla roda";
+    roda.dataset.nome = "roda";
+    roda.setAttribute("aria-label", "Apertar a roda de volume");
+    roda.style.cssText += ";border:0;padding:0;cursor:pointer";
+  }
   alvo.append(roda);
 }
 

@@ -136,6 +136,7 @@ input[type=color] { width: 44px; height: 32px; border: 1px solid var(--linha); b
 .cor { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--linha); cursor: pointer; position: relative; padding: 0; flex: none; }
 .cor[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--tinta); }
 .cores input[type=color] { width: 40px; height: 30px; border-radius: 15px; }
+.cor:disabled { opacity: .35; cursor: default; }
 /* interruptor = checkbox com cara de chave */
 .interruptor { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; cursor: pointer; }
 .interruptor input { appearance: none; width: 42px; height: 24px; border-radius: 12px; background: #B7BDB8; position: relative; cursor: pointer; margin: 0; flex: none; }
@@ -298,6 +299,9 @@ button.tecla:hover { filter: brightness(1.15); }
 #k-tempo { width: 220px; accent-color: var(--trava); }
 #teclado-teclas .tecla.fabrica::before { content: ""; position: absolute; left: 4px; top: 4px; width: 5px; height: 5px;
   border-radius: 50%; background: rgba(255,255,255,.7); }
+#teclado-teclas .tecla.roda { background: conic-gradient(from 200deg, #F2F3F1, #9DA1A3, #E8E9E6, #8C9093, #F2F3F1) !important;
+  box-shadow: 0 2px 5px rgba(0,0,0,.5) !important; }
+#teclado-teclas .tecla.roda.trocada::after { border-radius: 0; }
 #teclado-teclas .tecla.selecionada { outline: 3px solid var(--trava); outline-offset: 1px; }
 #teclado-pintar .tecla:focus-visible, #teclado-teclas .tecla:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 

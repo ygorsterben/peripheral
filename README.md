@@ -1,6 +1,6 @@
 # Peripheral — Gerenciador de Periféricos
 
-**Versão: build beta 1.0** (`1.0.0b4`) · Windows 11 · licença [GPL-3.0](LICENSE)
+**Versão: build beta 1.0** (`1.0.0b5`) · Windows 11 · licença [GPL-3.0](LICENSE)
 
 App leve que configura o teclado **Aula F99 Pro** e o mouse **Fire Phoenix BK-R6X** sem os softwares oficiais.
 Os fabricantes não publicam o protocolo: ele foi descoberto gravando pela USB (USBPcap + Wireshark) o que os
@@ -20,8 +20,10 @@ softwares oficiais mandam, e reimplementado em Python com hidapi. O protocolo es
   não tem Shadow_disappear, Retinue scanning nem Rotating storm; o software oficial também os esconde)
 - Luz por tecla (pintar cada tecla)
 - Trocar a função das teclas (outra tecla, atalho, multimídia, desativar) nas camadas Normal, Com Fn, FN2 e
-  Toque rápido
+  Toque rápido, inclusive apertar a roda de volume
 - Modo Windows/Mac e trava da tecla Win
+- Girar a roda: volume do PC ou brilho da luz
+- Barra de luz (a faixa ao lado do Esc): modo, cor, brilho e velocidade
 - **Macros gravadas no teclado** (rodam sem o app): sequências com espera, Ctrl/Shift/Alt/Win, repetir N vezes,
   enquanto segurar ou até apertar outra tecla
 - Tempo de sono e debounce

@@ -293,6 +293,13 @@ window.addEventListener("unhandledrejection", (e) => __reg(`PROMESSA ${e.reason}
 <div><h2>Tecla Win</h2>
 <label class="interruptor" style="max-width: 260px"><span>Travar a tecla Win</span><input type="checkbox" id="t-trava-win" aria-describedby="t-trava-txt"></label>
 <span class="pequeno" id="t-trava-txt">Travada, a Win não abre o menu Iniciar no meio do jogo. No teclado: Fn + Win.</span></div>
+<div><h2>Girar a roda</h2>
+<div class="segmentos" id="t-roda" role="radiogroup" aria-label="O que girar a roda faz" style="align-self: flex-start"></div>
+<span class="pequeno">Muda o volume do PC ou o brilho da luz do teclado (0 a 9).</span></div>
+<div><label for="t-barra-modo"><h2>Barra de luz</h2></label><select id="t-barra-modo"></select>
+<div class="cores" id="t-barra-cores" role="group" aria-label="Cor da barra"></div>
+<span class="linha"><label>Brilho <select id="t-barra-brilho"></select></label> <label>Velocidade <select id="t-barra-velocidade"></select></label></span>
+<span class="pequeno">A faixa de luz ao lado do Esc. A cor vale para os modos "na cor".</span></div>
 <div><h2>Teclado</h2><span>Firmware <b id="t-fw">—</b></span><span class="pequeno">Lido às <span id="t-lido">—</span></span></div>
 </div>
 </div>

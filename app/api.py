@@ -5,7 +5,7 @@ import time
 
 from perifericos.mouse import (BOTAO_TRAVADO, BOTOES_PADRAO, FUNCOES_ATALHO, FUNCOES_MIDIA, arredondar_dpi, botao_macro,
                                montar_funcao, montar_macro)
-from perifericos.teclado import (ENTRADA_FN2, ENTRADA_SEM_FUNCAO, IDX_TOQUE, entrada_macro, entrada_midia, entrada_tecla,
+from perifericos.teclado import (BARRA, ENTRADA_FN2, ENTRADA_SEM_FUNCAO, IDX_TOQUE, entrada_macro, entrada_midia, entrada_tecla,
                                  montar_macros, montar_tabela_teclas, mudar_cor)
 
 from . import NOME, VERSAO
@@ -287,6 +287,16 @@ class Api:
     def teclado_modo(self, mac):
         """Modo do teclado: Mac (= Fn+Q) ou Windows (= Fn+W). Trocas de tecla e macros só valem no Windows."""
         return self._carteiro.executar("teclado", lambda t: t.alterar(modo_mac=bool(mac)), limite=60)
+
+    def teclado_roda(self, brilho):
+        """O que girar a roda faz: brilho da luz (True) ou volume do PC (False)."""
+        return self._carteiro.executar("teclado", lambda t: t.alterar(roda_brilho=bool(brilho)), limite=60)
+
+    def teclado_barra(self, nome, valor):
+        """Barra de LED: nome = modo, cor, brilho ou velocidade."""
+        if nome not in BARRA or not isinstance(valor, int) or not 0 <= valor <= BARRA[nome][1]:
+            return {"ok": False, "erro": "valor da barra fora da faixa"}
+        return self._carteiro.executar("teclado", lambda t: t.alterar(barra={nome: valor}), limite=60)
 
     def teclado_trava_win(self, travada):
         """Trava a tecla Win (= Fn+Win). Só vale no modo Windows."""

@@ -658,6 +658,32 @@ async function gravarT(chamada) {
 }
 
 // ---------- aba Geral ----------
+// Barra de LED (bytes 28..31 do bloco). O modo 3 é igual ao 5 no teclado: o app só oferece o 5.
+const BARRA_MODOS = [[0, "Apagada"], [1, "Arco-íris piscando"], [2, "Respira trocando de cor"], [4, "Respira na cor"], [5, "Parada na cor"]];
+const BARRA_CORES = [["FF0000", "vermelho"], ["00FF00", "verde"], ["0000FF", "azul"], ["FFFF00", "amarelo"], ["FF40C0", "rosa"], ["00C0FF", "azul claro"], ["FFFFFF", "branco"]];
+const gravarBarra = (nome, valor) => gravarT(() => window.pywebview.api.teclado_barra(nome, valor));
+function desenharBarra(barra) {
+  const opcoes = { "t-barra-modo": BARRA_MODOS, "t-barra-brilho": [...Array(10).keys()].map((n) => [n, String(n)]),
+    "t-barra-velocidade": [...Array(9).keys()].map((n) => [n, n === 0 ? "0 (lenta)" : n === 8 ? "8 (rápida)" : String(n)]) };
+  for (const [id, lista] of Object.entries(opcoes)) {
+    const sel = $(id), nome = id.slice(8);
+    if (!sel.options.length) {
+      lista.forEach(([v, rotulo]) => sel.add(new Option(rotulo, v)));
+      sel.addEventListener("change", () => { sel.blur(); gravarBarra(nome, Number(sel.value)); });
+    }
+    const atual = nome === "modo" && barra.modo === 3 ? 5 : barra[nome];
+    if (document.activeElement !== sel) sel.value = atual == null ? "" : String(atual);
+  }
+  const naCor = barra.modo === 3 || barra.modo === 4 || barra.modo === 5;
+  $("t-barra-cores").replaceChildren(...BARRA_CORES.map(([hex, nome], i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "cor"; b.style.background = `#${hex}`; b.setAttribute("aria-label", `Barra ${nome}`);
+    b.setAttribute("aria-pressed", String(naCor && barra.cor === i)); b.disabled = !naCor;
+    b.title = naCor ? nome : "Escolha um modo \"na cor\" para usar a cor";
+    b.addEventListener("click", () => { if (barra.cor !== i) gravarBarra("cor", i); });
+    return b;
+  }));
+}
 function desenharGeral(t) {
   const sel = $("t-sono");
   if (!sel.options.length) {
@@ -682,6 +708,17 @@ function desenharGeral(t) {
     }));
   }
   for (const b of modos.children) b.setAttribute("aria-checked", String(String(t.modo_mac) === b.dataset.mac));
+  const roda = $("t-roda");
+  if (!roda.children.length) {
+    roda.append(...[["Volume", false], ["Brilho", true]].map(([nome, brilho]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = nome; b.setAttribute("role", "radio"); b.dataset.brilho = String(brilho);
+      b.addEventListener("click", () => { if (teclado.roda_brilho !== brilho) gravarT(() => window.pywebview.api.teclado_roda(brilho)); });
+      return b;
+    }));
+  }
+  for (const b of roda.children) b.setAttribute("aria-checked", String(String(t.roda_brilho) === b.dataset.brilho));
+  desenharBarra(t.barra || {});
   const trava = $("t-trava-win");
   trava.checked = !!t.trava_win;
   trava.disabled = t.modo_mac === true;  // no modo Mac a Win vira Cmd e a trava não vale

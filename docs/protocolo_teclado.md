@@ -180,7 +180,25 @@ idx: 0  1  2  3  4  5  6  7  8  9  10 11 12 ...
   `00 00 00 47` → `00 00 00 04`). Tabela padrão salva em `perifericos/dados/teclado_teclas_padrao.bin`.
 - Tipos vistos na tabela padrão: `00 MOD 00 HID` tecla, `02 00 HH LL` multimídia (Calc = `02 00 01 92`, código
   consumer em big-endian), `0d 00 00 00` Fn, `07 00 00 1d` roda; `00 00 00 00` = sem função (posições vazias).
-- `gravar_teclas(montar_tabela_teclas({}))` pelo receptor: aceito e ecoado (0,4 s). Fn e roda travadas no app.
+- `gravar_teclas(montar_tabela_teclas({}))` pelo receptor: aceito e ecoado (0,4 s). Fn travada no app.
+- **Apertar a roda = índice 108, trocável** (2026-12-09, receptor): o software oficial não deixa escolher a roda, mas
+  gravar `00 00 00 04` no 108 fez apertar a roda digitar "a"; Play/Pausa pelo app também funcionou (aprovado pelo
+  usuário). De fábrica `07 00 00 1d` = **troca o efeito de luz** (confirmado pelo usuário). O **girar** não está na
+  tabela e não é trocável tecla a tecla.
+- **Modo do girar da roda = byte 26 do bloco de configuração** (2026-12-09, receptor): `00` = volume, `01` = brilho
+  (0..9). Nas capturas de 31/10 e 1/11 era `00`; hoje estava `01` (girar mudava o brilho). Gravar só o byte 26 = `00`
+  fez o girar voltar a mudar o volume (confirmado pelo usuário). **Atalho: segurar a roda ~5 s alterna 00/01**
+  (vigia do bloco, 2026-12-09).
+- **Barra de LED = bytes 28..31 do bloco** (2026-12-09, receptor; lidos com `tools/vigiar_bloco.py` e **gravados um
+  por vez com o usuário olhando**):
+  - [28] modo (Fn+Shift direito): 0 apagada, 1 arco-íris piscando, 2 respira trocando de cor, 3 parada, 4 respira na
+    cor do [29], 5 parada na cor do [29]; 6 = igual ao 5 (fora da faixa). **3 e 5 são iguais** (ambos usam a cor do
+    [29], não reagem à velocidade nem às teclas; conferido de novo).
+  - [29] cor (Fn+/): 0 vermelho, 1 verde, 2 azul, 3 amarelo, 4 rosa, 5 azul claro, 6 branco (7 apaga, 8 = branco: fora).
+    **Só vale ao reaplicar o modo** (gravar outro modo e voltar). Fn+/ no modo 2 passa sozinho ao 4.
+  - [30] brilho (Fn+Alt direito): 0 apagada .. 9 mais forte (o atalho dá a volta em 0..4; gravando, vai a 9).
+  - [31] velocidade (Fn+.): **0 mais lenta .. 8 mais rápida**; 9 já fica mais lenta que 8 (fora da faixa).
+  - Fn+B não muda o bloco (só mostra a bateria na barra).
 - **A tabela vale só no modo Windows (Fn+W).** Com o teclado no modo Mac (Fn+Q) a gravação é aceita e ecoada, mas a
   tecla não muda (2026-10-31: Scroll = A só funcionou depois de Fn+W). O app avisa isso na aba Teclas.
 
